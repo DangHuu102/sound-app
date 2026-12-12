@@ -1,68 +1,50 @@
+using System;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace soundapp
 {
     public partial class SignUpWindow : Window
     {
+        private bool _isSyncing = false;
+        private bool _isPasswordVisible = false;
+
         public SignUpWindow()
         {
             InitializeComponent();
-            NameBox.Text = "Enter your username";
-            NameBox.Foreground = System.Windows.Media.Brushes.Gray;
-            NameBox.Tag = "Enter your username";
+            DatabaseManager.InitializeDatabase();
 
-            EmailBox.Text = "Enter your email";
-            EmailBox.Foreground = System.Windows.Media.Brushes.Gray;
-            EmailBox.Tag = "Enter your email";
+            Loaded += (_, _) => NameBox.Focus();
 
-            NameBox.PreviewMouseLeftButtonDown += (s, e) => NameBox.Focus();
-            EmailBox.PreviewMouseLeftButtonDown += (s, e) => EmailBox.Focus();
-            PasswordBox.PreviewMouseLeftButtonDown += (s, e) => PasswordBox.Focus();
-            UniversityBox.PreviewMouseLeftButtonDown += (s, e) => UniversityBox.Focus();
-            StudentIdBox.PreviewMouseLeftButtonDown += (s, e) => StudentIdBox.Focus();
-
-            MouseLeftButtonDown += (s, e) => 
-            { 
-                if (e.OriginalSource is System.Windows.DependencyObject depObj)
+            MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.OriginalSource is DependencyObject depObj)
                 {
                     var current = depObj;
                     while (current != null)
                     {
-                        if (current is System.Windows.Controls.TextBox || current is System.Windows.Controls.PasswordBox || current is System.Windows.Controls.Button)
-                        {
+                        if (current is TextBox || current is PasswordBox || current is Button)
                             return;
-                        }
-                        current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+                        current = (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+                            ? VisualTreeHelper.GetParent(current)
+                            : LogicalTreeHelper.GetParent(current);
                     }
                 }
 
                 if (e.ButtonState == MouseButtonState.Pressed)
-                    DragMove(); 
+                    DragMove();
             };
         }
 
-        private void ClearPlaceholder(object sender, RoutedEventArgs e)
+        private void UpdatePwdWatermark()
         {
-            var tb = (System.Windows.Controls.TextBox)sender;
-            if (tb.Text == tb.Tag?.ToString())
-            {
-                tb.Text = "";
-                tb.Foreground = System.Windows.Media.Brushes.White;
-            }
+            string currentPwd = _isPasswordVisible ? VisiblePasswordBox.Text : PasswordBox.Password;
+            PwdWatermark.Visibility = !_isPasswordVisible && string.IsNullOrEmpty(currentPwd)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
-
-        private void RestorePlaceholder(object sender, RoutedEventArgs e)
-        {
-            var tb = (System.Windows.Controls.TextBox)sender;
-            if (string.IsNullOrWhiteSpace(tb.Text))
-            {
-                tb.Text = tb.Tag?.ToString() ?? "";
-                tb.Foreground = System.Windows.Media.Brushes.Gray;
-            }
-        }
-
-        private bool _isSyncing = false;
 
         private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
         {
@@ -72,9 +54,10 @@ namespace soundapp
                 VisiblePasswordBox.Text = PasswordBox.Password;
                 _isSyncing = false;
             }
+            UpdatePwdWatermark();
         }
 
-        private void VisiblePasswordBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        private void VisiblePasswordBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (!_isSyncing)
             {
@@ -82,88 +65,134 @@ namespace soundapp
                 PasswordBox.Password = VisiblePasswordBox.Text;
                 _isSyncing = false;
             }
+            UpdatePwdWatermark();
         }
 
-        private void ShowPassword_MouseDown(object sender, MouseButtonEventArgs e)
+        private void TogglePassword_Click(object sender, RoutedEventArgs e)
         {
-            PasswordBox.Visibility = Visibility.Collapsed;
-            VisiblePasswordBox.Visibility = Visibility.Visible;
-            VisiblePasswordBox.Focus();
-            VisiblePasswordBox.Select(VisiblePasswordBox.Text.Length, 0);
-        }
-
-        private void ShowPassword_MouseUp(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            VisiblePasswordBox.Visibility = Visibility.Collapsed;
-            PasswordBox.Visibility = Visibility.Visible;
-            PasswordBox.Focus();
+            _isPasswordVisible = !_isPasswordVisible;
+            if (_isPasswordVisible)
+            {
+                PasswordBox.Visibility = Visibility.Collapsed;
+                VisiblePasswordBox.Visibility = Visibility.Visible;
+                TogglePwdIcon.Data = (Geometry)Application.Current.FindResource("IconEyeOff");
+                VisiblePasswordBox.Focus();
+                VisiblePasswordBox.Select(VisiblePasswordBox.Text.Length, 0);
+            }
+            else
+            {
+                VisiblePasswordBox.Visibility = Visibility.Collapsed;
+                PasswordBox.Visibility = Visibility.Visible;
+                TogglePwdIcon.Data = (Geometry)Application.Current.FindResource("IconEye");
+                PasswordBox.Focus();
+            }
+            UpdatePwdWatermark();
         }
 
         private async void SignUpBtn_Click(object sender, RoutedEventArgs e)
         {
             string name = NameBox.Text.Trim();
             string email = EmailBox.Text.Trim();
-            string password = PasswordBox.Password;
+            string password = _isPasswordVisible ? VisiblePasswordBox.Text : PasswordBox.Password;
             string university = UniversityBox.Text.Trim();
             string studentId = StudentIdBox.Text.Trim();
 
-            if (string.IsNullOrWhiteSpace(name) || name == "Enter your username")
-            { ShowError("Please enter your username."); return; }
-
-            if (string.IsNullOrWhiteSpace(email) || email == "Enter your email" || !email.Contains("@"))
-            { ShowError("Please enter a valid email address."); return; }
-
-            if (password.Length < 6)
-            { ShowError("Password must be at least 6 characters."); return; }
-
-            if (string.IsNullOrWhiteSpace(university) || university == "Ex: ICTU")
-            { ShowError("Please enter your University."); return; }
-
-            if (string.IsNullOrWhiteSpace(studentId) || studentId == "Ex: DTC255190009")
-            { ShowError("Please enter your Student ID."); return; }
-
-            string otpCode = new System.Random().Next(100000, 999999).ToString();
-
-            // Bắt buộc cấu hình email, không cho phép dùng mã test nữa
-            if (!EmailService.IsConfigured)
+            if (string.IsNullOrWhiteSpace(name))
             {
-                System.Windows.MessageBox.Show(
-                    "Hệ thống chưa được cấu hình Email gửi mã OTP!\n\nVui lòng quay lại giao diện chính, bấm vào biểu tượng Cài đặt Email (Góc trái) để thiết lập Gmail gửi mã.",
-                    "Lỗi cấu hình", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+                ShowError("Vui lòng nhập tên hiển thị của bạn.");
+                NameBox.Focus();
                 return;
             }
 
-            // Đã cấu hình -> Gửi email thật
-            ErrorText.Foreground = System.Windows.Media.Brushes.CornflowerBlue;
-            ErrorText.Text = $"Đang gửi mã xác thực đến {email}...";
-            ErrorText.Visibility = System.Windows.Visibility.Visible;
+            if (string.Equals(name, "admin", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "administrator", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowError("Tên hiển thị này thuộc quyền quản trị hệ thống. Vui lòng chọn tên khác.");
+                NameBox.Focus();
+                return;
+            }
+
+            if (DatabaseManager.UserExistsByDisplayName(name))
+            {
+                ShowError("Tên hiển thị này đã có người sử dụng. Vui lòng chọn tên khác.");
+                NameBox.Focus();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(email) || !email.Contains("@") || !email.Contains("."))
+            {
+                ShowError("Vui lòng nhập địa chỉ email hợp lệ.");
+                EmailBox.Focus();
+                return;
+            }
+
+            if (DatabaseManager.UserExistsByEmail(email))
+            {
+                ShowError("Địa chỉ email này đã được đăng ký. Hãy chuyển sang Đăng nhập.");
+                return;
+            }
+
+            if (password.Length < 6)
+            {
+                ShowError("Mật khẩu phải có ít nhất 6 ký tự.");
+                if (_isPasswordVisible) VisiblePasswordBox.Focus(); else PasswordBox.Focus();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(university))
+            {
+                ShowError("Vui lòng nhập tên Trường Đại học.");
+                UniversityBox.Focus();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(studentId))
+            {
+                ShowError("Vui lòng nhập Mã sinh viên.");
+                StudentIdBox.Focus();
+                return;
+            }
+
+            if (!EmailService.IsConfigured)
+            {
+                ShowError("Chưa thiết lập email hệ thống gửi OTP. Quản trị viên vui lòng đăng nhập tài khoản Admin và mở mục 'Quản trị' để cấu hình Gmail SMTP.");
+                return;
+            }
+
+            string otpCode = new Random().Next(100000, 999999).ToString();
+
+            ErrorText.Foreground = (Brush)Application.Current.FindResource("BrandAccentHoverBrush");
+            ErrorText.Text = $"Đang gửi mã xác thực tới {email}...";
+            ErrorText.Visibility = Visibility.Visible;
             SignUpBtn.IsEnabled = false;
+            SignUpBtn.Content = "Đang gửi mã xác thực...";
 
             bool sent = await EmailService.SendOtpEmailAsync(email, otpCode);
             SignUpBtn.IsEnabled = true;
-            ErrorText.Foreground = System.Windows.Media.Brushes.OrangeRed;
-            ErrorText.Visibility = System.Windows.Visibility.Collapsed;
+            SignUpBtn.Content = "Tạo tài khoản";
+            ErrorText.Visibility = Visibility.Collapsed;
 
             if (!sent)
             {
-                ShowError("Không gửi được email. Kiểm tra lại cấu hình SMTP hoặc kết nối mạng.");
+                ShowError("Không gửi được email xác thực. Vui lòng kiểm tra lại kết nối mạng hoặc địa chỉ email.");
                 return;
             }
 
-            // Mở cửa sổ nhập OTP (Luôn luôn ẩn mã)
             var otpDialog = new VerifyOtpWindow(email, otpCode, showCode: false) { Owner = this };
-
             if (otpDialog.ShowDialog() == true)
             {
                 bool success = DatabaseManager.Register(email, password, name, university, studentId);
                 if (!success)
-                { ShowError("Email này đã được đăng ký."); return; }
+                {
+                    ShowError("Địa chỉ email này đã được đăng ký.");
+                    return;
+                }
 
-                // Tự động đăng nhập sau khi đăng ký thành công
                 var user = DatabaseManager.Login(email, password);
                 if (user != null)
                 {
                     App.CurrentUser = user;
+                    DatabaseManager.SaveRememberedUser(user.Id);
                 }
                 GoToMain();
             }
@@ -173,7 +202,7 @@ namespace soundapp
         {
             var login = new LoginWindow();
             login.Show();
-            this.Close();
+            Close();
         }
 
         private void Back_Click(object sender, RoutedEventArgs e)
@@ -183,28 +212,32 @@ namespace soundapp
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
-            System.Windows.Application.Current.Shutdown();
+            GoToMain();
         }
 
         private void GoToMain()
         {
-            foreach (Window w in System.Windows.Application.Current.Windows)
+            foreach (Window w in Application.Current.Windows)
             {
                 if (w is MainWindow mw)
                 {
                     mw.UpdateUserUI();
                     mw.Show();
-                    this.Close();
+                    if (mw.WindowState == WindowState.Minimized)
+                        mw.WindowState = WindowState.Normal;
+                    mw.Activate();
+                    Close();
                     return;
                 }
             }
             var main = new MainWindow();
             main.Show();
-            this.Close();
+            Close();
         }
 
         private void ShowError(string msg)
         {
+            ErrorText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
             ErrorText.Text = msg;
             ErrorText.Visibility = Visibility.Visible;
         }

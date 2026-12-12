@@ -13,6 +13,13 @@ namespace soundapp
         public string ArtistName { get; set; } = "";
         public string YoutubeUrl { get; set; } = "";
         public string ThumbnailUrl { get; set; } = "";
+
+        public string DisplayArtist =>
+            string.IsNullOrWhiteSpace(ArtistName) || ArtistName == "Unknown Artist"
+                ? "Nghệ sĩ chưa rõ"
+                : ArtistName;
+
+        public string? SafeThumbnailUrl => ArtworkLoader.NormalizeUrl(ThumbnailUrl);
     }
 
     public static class RecommendationService
@@ -66,12 +73,19 @@ namespace soundapp
                     // Bỏ qua nếu là chính bài đang nghe
                     if (meta.SongTitle.Equals(currentTitle, StringComparison.OrdinalIgnoreCase)) continue;
 
+                    var bestThumb = video.Thumbnails
+                        .Where(t => !t.Url.Contains(".webp", StringComparison.OrdinalIgnoreCase)
+                                 && !t.Url.Contains("/vi_webp/", StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(t => t.Resolution.Area)
+                        .FirstOrDefault()?.Url
+                        ?? $"https://i.ytimg.com/vi/{video.Id}/hqdefault.jpg";
+
                     results.Add(new TrackItem
                     {
                         Title = meta.SongTitle,
                         ArtistName = meta.Artist,
                         YoutubeUrl = video.Url,
-                        ThumbnailUrl = video.Thumbnails.GetWithHighestResolution().Url
+                        ThumbnailUrl = bestThumb
                     });
 
                     if (results.Count >= 10) break; // Lấy 10 bài

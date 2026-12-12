@@ -35,13 +35,25 @@ namespace soundapp
             }
         }
 
+        public static string GetConfiguredSenderEmail()
+        {
+            try
+            {
+                var cred = CredentialManager.GetCredentials(CredentialKey);
+                return cred?.UserName ?? "";
+            }
+            catch { return ""; }
+        }
+
         /// <summary>
         /// Lưu credentials vào Windows Credential Manager (DPAPI encrypted).
-        /// Gọi từ màn hình Cài đặt — KHÔNG lưu trong code.
+        /// Chỉ Admin được phép gọi từ trang Quản trị hệ thống.
         /// </summary>
         public static void SaveCredentials(string gmailAddress, string appPassword)
         {
-            var cred = new NetworkCredential(gmailAddress, appPassword);
+            ClearCredentials();
+            string cleanPass = appPassword.Replace(" ", "").Trim();
+            var cred = new NetworkCredential(gmailAddress.Trim(), cleanPass);
             CredentialManager.SaveCredentials(CredentialKey, cred);
         }
 
@@ -67,7 +79,7 @@ namespace soundapp
                 string senderEmail   = cred.UserName;
                 string appPassword   = cred.Password;
 
-                var smtpClient = new SmtpClient("smtp.gmail.com")
+                using var smtpClient = new SmtpClient("smtp.gmail.com")
                 {
                     Port        = 587,
                     Credentials = new NetworkCredential(senderEmail, appPassword),
@@ -80,9 +92,8 @@ namespace soundapp
 <body style='font-family: Segoe UI, Arial, sans-serif; background-color: #0B0914; color: white; padding: 30px;'>
     <div style='max-width: 480px; margin: auto; background: #161324; border-radius: 16px; padding: 40px; border: 1px solid #2e2a4a;'>
         <div style='text-align: center; margin-bottom: 30px;'>
-            <h1 style='color: #9B4DFF; font-size: 32px; margin: 0;'>|||</h1>
-            <h2 style='color: white; margin: 10px 0 5px 0;'>Sound Studio</h2>
-            <p style='color: #8783a2; margin: 0; font-size: 13px;'>Feel the Difference</p>
+            <h1 style='color: #8B5CF6; font-size: 28px; letter-spacing: 3px; margin: 0;'>SOUND STUDIO</h1>
+            <p style='color: #A1A1AA; margin: 6px 0 0 0; font-size: 13px;'>Trải nghiệm âm thanh đỉnh cao</p>
         </div>
         <h3 style='color: white; text-align: center;'>Kích hoạt tài khoản của bạn</h3>
         <p style='color: #8783a2; text-align: center;'>Nhập mã OTP bên dưới để hoàn tất đăng ký:</p>
@@ -101,7 +112,7 @@ namespace soundapp
 </body>
 </html>";
 
-                var mail = new MailMessage
+                using var mail = new MailMessage
                 {
                     From       = new MailAddress(senderEmail, SenderName),
                     Subject    = $"[Sound Studio] Mã xác thực: {otpCode}",

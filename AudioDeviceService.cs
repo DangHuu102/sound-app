@@ -14,6 +14,7 @@ namespace soundapp
 
         public event Action<string>? DeviceChanged;
         public event Action<float>? VolumeChanged;
+        public event Action<bool>? MuteChanged;
 
         public AudioDeviceService()
         {
@@ -35,12 +36,13 @@ namespace soundapp
                     bool isMuted = _currentDevice.AudioEndpointVolume.Mute;
 
                     // Gọi event ra ngoài (UI sẽ hứng)
-                    DeviceChanged?.Invoke(friendlyName.Length > 22 ? friendlyName.Substring(0, 22) + "…" : friendlyName);
+                    DeviceChanged?.Invoke(friendlyName.Length > 26 ? friendlyName.Substring(0, 26) + "…" : friendlyName);
                     VolumeChanged?.Invoke(currentVol);
+                    MuteChanged?.Invoke(isMuted);
                 }
                 catch
                 {
-                    DeviceChanged?.Invoke("Audio Device Not Found");
+                    DeviceChanged?.Invoke("Không tìm thấy thiết bị");
                 }
             }
         }
@@ -69,7 +71,11 @@ namespace soundapp
                 try
                 {
                     if (_currentDevice != null)
-                        _currentDevice.AudioEndpointVolume.Mute = !_currentDevice.AudioEndpointVolume.Mute;
+                    {
+                        bool nextMute = !_currentDevice.AudioEndpointVolume.Mute;
+                        _currentDevice.AudioEndpointVolume.Mute = nextMute;
+                        MuteChanged?.Invoke(nextMute);
+                    }
                 }
                 catch (COMException)
                 {
