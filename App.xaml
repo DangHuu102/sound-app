@@ -4,32 +4,32 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- =================================================================== -->
-        <!-- 1. OBSIDIAN STUDIO DESIGN TOKENS (COLORS & BRUSHES)                 -->
+        <!-- 1. SOUND STUDIO MIDNIGHT AURORA DESIGN TOKENS (ORIGINAL PALETTE)    -->
         <!-- =================================================================== -->
-        <Color x:Key="ColorBgShell">#000000</Color>
-        <Color x:Key="ColorBgCanvas">#000000</Color>
-        <Color x:Key="ColorBgSurface">#121212</Color>
-        <Color x:Key="ColorBgPlayerBar">#000000</Color>
-        <Color x:Key="ColorBgCard">#181818</Color>
-        <Color x:Key="ColorBgElevated">#1F1F1F</Color>
-        <Color x:Key="ColorBgHover">#2A2A2A</Color>
-        <Color x:Key="ColorBgActive">#333338</Color>
+        <Color x:Key="ColorBgShell">#090B11</Color>
+        <Color x:Key="ColorBgCanvas">#0C0F18</Color>
+        <Color x:Key="ColorBgSurface">#111624</Color>
+        <Color x:Key="ColorBgPlayerBar">#131829</Color>
+        <Color x:Key="ColorBgCard">#161C2E</Color>
+        <Color x:Key="ColorBgElevated">#1C2338</Color>
+        <Color x:Key="ColorBgHover">#232B45</Color>
+        <Color x:Key="ColorBgActive">#2B3554</Color>
 
-        <Color x:Key="ColorBorderSubtle">#1F1F27</Color>
-        <Color x:Key="ColorBorderDefault">#2C2C37</Color>
-        <Color x:Key="ColorBorderFocus">#8B5CF6</Color>
+        <Color x:Key="ColorBorderSubtle">#1A2033</Color>
+        <Color x:Key="ColorBorderDefault">#262F4A</Color>
+        <Color x:Key="ColorBorderFocus">#7C6CFF</Color>
 
-        <Color x:Key="ColorBrandPrimary">#8B5CF6</Color>
-        <Color x:Key="ColorBrandHover">#A78BFA</Color>
-        <Color x:Key="ColorBrandPressed">#7C3AED</Color>
+        <Color x:Key="ColorBrandPrimary">#7C6CFF</Color>
+        <Color x:Key="ColorBrandHover">#9C90FF</Color>
+        <Color x:Key="ColorBrandPressed">#6352F5</Color>
 
-        <Color x:Key="ColorTextPrimary">#FAFAFA</Color>
-        <Color x:Key="ColorTextSecondary">#A1A1AA</Color>
-        <Color x:Key="ColorTextMuted">#71717A</Color>
+        <Color x:Key="ColorTextPrimary">#F8FAFC</Color>
+        <Color x:Key="ColorTextSecondary">#94A3B8</Color>
+        <Color x:Key="ColorTextMuted">#64748B</Color>
 
         <Color x:Key="ColorSuccess">#10B981</Color>
         <Color x:Key="ColorWarning">#F59E0B</Color>
-        <Color x:Key="ColorDanger">#EF4444</Color>
+        <Color x:Key="ColorDanger">#F43F5E</Color>
 
         <SolidColorBrush x:Key="BgShellBrush" Color="{StaticResource ColorBgShell}"/>
         <SolidColorBrush x:Key="BgCanvasBrush" Color="{StaticResource ColorBgCanvas}"/>
@@ -47,7 +47,9 @@
         <SolidColorBrush x:Key="BrandAccentBrush" Color="{StaticResource ColorBrandPrimary}"/>
         <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="{StaticResource ColorBrandHover}"/>
         <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="{StaticResource ColorBrandPressed}"/>
-        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#228B5CF6"/>
+        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#247C6CFF"/>
+        <SolidColorBrush x:Key="StudioCyanBrush" Color="#22D3EE"/>
+        <SolidColorBrush x:Key="StudioCoralBrush" Color="#FB7185"/>
 
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource ColorTextPrimary}"/>
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource ColorTextSecondary}"/>
@@ -57,39 +59,39 @@
         <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource ColorWarning}"/>
         <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource ColorDanger}"/>
 
-        <LinearGradientBrush x:Key="HomeAmbientGradient" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#2B1C54" Offset="0.0"/>
-            <GradientStop Color="#1B162C" Offset="0.45"/>
-            <GradientStop Color="#121212" Offset="1.0"/>
+        <LinearGradientBrush x:Key="HomeAmbientGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#201B4B" Offset="0.0"/>
+            <GradientStop Color="#0F1B33" Offset="0.45"/>
+            <GradientStop Color="#0C0F18" Offset="1.0"/>
         </LinearGradientBrush>
 
-        <LinearGradientBrush x:Key="PlaylistTealGradient" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#194B57" Offset="0.0"/>
-            <GradientStop Color="#132A30" Offset="0.5"/>
-            <GradientStop Color="#121212" Offset="1.0"/>
+        <LinearGradientBrush x:Key="PlaylistTealGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#123A4E" Offset="0.0"/>
+            <GradientStop Color="#141F3B" Offset="0.5"/>
+            <GradientStop Color="#0C0F18" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="LikedSongsGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#450AF5" Offset="0.0"/>
-            <GradientStop Color="#8E8EE5" Offset="0.7"/>
-            <GradientStop Color="#C4EFD9" Offset="1.0"/>
+            <GradientStop Color="#F43F5E" Offset="0.0"/>
+            <GradientStop Color="#8B5CF6" Offset="0.58"/>
+            <GradientStop Color="#4F46E5" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="HeroCardGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#241942" Offset="0.0"/>
-            <GradientStop Color="#16141F" Offset="0.6"/>
-            <GradientStop Color="#121212" Offset="1.0"/>
+            <GradientStop Color="#1E1B42" Offset="0.0"/>
+            <GradientStop Color="#13223A" Offset="0.55"/>
+            <GradientStop Color="#111626" Offset="1.0"/>
         </LinearGradientBrush>
 
-        <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#7C3AED" Offset="0.0"/>
-            <GradientStop Color="#8B5CF6" Offset="0.5"/>
-            <GradientStop Color="#A78BFA" Offset="1.0"/>
+        <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#6366F1" Offset="0.0"/>
+            <GradientStop Color="#7C6CFF" Offset="0.55"/>
+            <GradientStop Color="#22D3EE" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="CoverPlaceholderGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#231D38" Offset="0.0"/>
-            <GradientStop Color="#17171F" Offset="1.0"/>
+            <GradientStop Color="#1E2540" Offset="0.0"/>
+            <GradientStop Color="#121728" Offset="1.0"/>
         </LinearGradientBrush>
 
         <!-- =================================================================== -->
@@ -260,12 +262,12 @@
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="18"/>
-            <Setter Property="Foreground" Value="#E4E4E7"/>
+            <Setter Property="Foreground" Value="{StaticResource BrandGradientBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Slider}">
                         <Grid x:Name="SliderRoot" VerticalAlignment="Center" Background="Transparent" Height="18">
-                            <Border x:Name="Rail" Height="4" Background="#2C2C37" CornerRadius="2" VerticalAlignment="Center"/>
+                            <Border x:Name="Rail" Height="4" Background="#222A42" CornerRadius="2" VerticalAlignment="Center"/>
                             <Track x:Name="PART_Track">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
@@ -307,11 +309,11 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="SliderThumb" Property="Opacity" Value="1"/>
-                                <Setter Property="Foreground" Value="{StaticResource BrandAccentBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource StudioCyanBrush}"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsDragging, ElementName=SliderThumb}" Value="True">
                                 <Setter TargetName="SliderThumb" Property="Opacity" Value="1"/>
-                                <Setter Property="Foreground" Value="{StaticResource BrandAccentBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource StudioCyanBrush}"/>
                             </DataTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="SliderRoot" Property="Opacity" Value="0.4"/>

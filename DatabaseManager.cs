@@ -64,8 +64,52 @@ namespace soundapp
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
         public bool IsAdmin => string.Equals(Role, "Admin", StringComparison.OrdinalIgnoreCase);
-        public string RoleDisplay => IsAdmin ? "ADMIN" : "USER";
-        public bool CanDelete => !IsAdmin;
+        public bool IsManager => string.Equals(Role, "Manager", StringComparison.OrdinalIgnoreCase);
+        public bool CanAccessManagement => IsAdmin || IsManager;
+        public string RoleDisplay => IsAdmin ? "ADMIN" : (IsManager ? "MANAGER" : "USER");
+        public bool CanDelete =>
+            (App.CurrentUser?.IsAdmin == true && !IsAdmin) ||
+            (App.CurrentUser?.IsManager == true && !IsAdmin && !IsManager);
+        public bool CanToggleManagerRole => App.CurrentUser?.IsAdmin == true && !IsAdmin;
+        public string ToggleRoleTooltip => IsManager
+            ? "Thu hồi quyền Manager (chuyển về User)"
+            : "Cấp quyền Manager (quản lý ứng dụng)";
+    }
+
+    public class ManagedPlaylistItem
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string OwnerName { get; set; } = "Khách";
+        public string OwnerEmail { get; set; } = "";
+        public int TrackCount { get; set; }
+    }
+
+    public class UserTasteProfile
+    {
+        public List<string> TopArtists { get; set; } = new();
+        public List<string> AvoidArtists { get; set; } = new();
+        public List<string> FavoriteSongs { get; set; } = new();
+        public List<string> RecentSongs { get; set; } = new();
+        public HashSet<string> HeardUrls { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public string TimeOfDayMood { get; set; } = "buổi tối";
+
+        public bool HasData => TopArtists.Count > 0 || FavoriteSongs.Count > 0 || RecentSongs.Count > 0;
+
+        public string ToPromptSummary()
+        {
+            var parts = new List<string>();
+            parts.Add($"Khung giờ hiện tại: {TimeOfDayMood}");
+            if (TopArtists.Count > 0)
+                parts.Add($"Nghệ sĩ yêu thích nhất: {string.Join(", ", TopArtists.Take(6))}");
+            if (FavoriteSongs.Count > 0)
+                parts.Add($"Bài đã thả tim: {string.Join("; ", FavoriteSongs.Take(6))}");
+            if (RecentSongs.Count > 0)
+                parts.Add($"Bài nghe gần đây: {string.Join("; ", RecentSongs.Take(6))}");
+            if (AvoidArtists.Count > 0)
+                parts.Add($"Nghệ sĩ hay bỏ qua (tránh gợi ý): {string.Join(", ", AvoidArtists.Take(4))}");
+            return string.Join("\n", parts);
+        }
     }
 
     public class StreamCacheItem
@@ -141,6 +185,20 @@ namespace soundapp
                             Url TEXT NOT NULL,
                             ThumbnailUrl TEXT NOT NULL,
                             CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS UserTasteSignals (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            UserId INTEGER NOT NULL DEFAULT 0,
+                            ArtistName TEXT NOT NULL,
+                            SongTitle TEXT NOT NULL,
+                            Url TEXT NOT NULL,
+                            SignalType TEXT NOT NULL,
+                            HourOfDay INTEGER NOT NULL DEFAULT 0,
+                            CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS AppSettings (
+                            Key TEXT PRIMARY KEY,
+                            Value TEXT NOT NULL
                         );");
 
                     // Cố gắng thêm cột nếu bảng đã tồn tại từ bản cũ
@@ -159,6 +217,15 @@ namespace soundapp
                     else
                     {
                         connection.Execute("UPDATE Users SET Role = 'Admin' WHERE LOWER(Email) = 'admin@soundstudio.com'");
+                    }
+
+                    // Seed tài khoản Manager mặc định (chỉ có quyền quản lý ứng dụng, không sửa cấu hình hệ thống/SMTP)
+                    var managerExists = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Users WHERE LOWER(Email) = 'manager@soundstudio.com'");
+                    if (managerExists == 0)
+                    {
+                        connection.Execute(
+                            "INSERT INTO Users (Email, PasswordHash, DisplayName, University, StudentId, Role) VALUES (@Email, @Hash, @Name, @Uni, @StudentId, 'Manager')",
+                            new { Email = "manager@soundstudio.com", Hash = HashPassword("manager"), Name = "manager", Uni = "App Management", StudentId = "000001" });
                     }
 
                     // Di trú bảng PlayHistory cũ (chưa có cột UserId) -> gán dữ liệu cũ cho tài khoản admin
@@ -258,16 +325,39 @@ namespace soundapp
 
         public static List<User> GetAllUsers()
         {
-            if (App.CurrentUser?.IsAdmin != true)
+            if (App.CurrentUser?.CanAccessManagement != true)
                 return new List<User>();
 
             using var connection = new SqliteConnection(GetConnectionString());
-            return connection.Query<User>("SELECT * FROM Users ORDER BY CASE WHEN Role = 'Admin' THEN 0 ELSE 1 END, CreatedAt DESC").ToList();
+            return connection.Query<User>(
+                @"SELECT * FROM Users
+                  ORDER BY CASE WHEN Role = 'Admin' THEN 0 WHEN Role = 'Manager' THEN 1 ELSE 2 END, CreatedAt DESC").ToList();
+        }
+
+        public static bool UpdateUserRole(int userId, string newRole)
+        {
+            // Chỉ Admin mới có quyền cấp hoặc thu hồi vai trò Manager
+            if (App.CurrentUser?.IsAdmin != true)
+                return false;
+
+            if (!string.Equals(newRole, "Manager", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(newRole, "User", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string normalizedRole = string.Equals(newRole, "Manager", StringComparison.OrdinalIgnoreCase) ? "Manager" : "User";
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            var target = connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId });
+            if (target == null || target.IsAdmin)
+                return false;
+
+            int rows = connection.Execute("UPDATE Users SET Role = @Role WHERE Id = @Id", new { Role = normalizedRole, Id = userId });
+            return rows > 0;
         }
 
         public static bool DeleteUserAccount(int userId)
         {
-            if (App.CurrentUser?.IsAdmin != true)
+            if (App.CurrentUser?.CanAccessManagement != true)
                 return false;
 
             using var connection = new SqliteConnection(GetConnectionString());
@@ -277,6 +367,13 @@ namespace soundapp
             {
                 var target = connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId }, tran);
                 if (target == null || target.IsAdmin)
+                {
+                    tran.Rollback();
+                    return false;
+                }
+
+                // Manager chỉ được xóa tài khoản User phổ thông, không được xóa Manager khác
+                if (!App.CurrentUser.IsAdmin && target.IsManager)
                 {
                     tran.Rollback();
                     return false;
@@ -297,16 +394,65 @@ namespace soundapp
             }
         }
 
-        public static (int TotalUsers, int TotalPlaylists, int TotalHistory) GetSystemStats()
+        public static (int TotalUsers, int TotalPlaylists, int TotalHistory, int CachedStreams) GetSystemStats()
         {
-            if (App.CurrentUser?.IsAdmin != true)
-                return (0, 0, 0);
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return (0, 0, 0, 0);
 
             using var connection = new SqliteConnection(GetConnectionString());
             int users = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Users");
             int playlists = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Playlists");
             int history = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM PlayHistory");
-            return (users, playlists, history);
+            int streams = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM StreamCache");
+            return (users, playlists, history, streams);
+        }
+
+        public static List<ManagedPlaylistItem> GetAllPlaylistsForManagement()
+        {
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return new List<ManagedPlaylistItem>();
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            return connection.Query<ManagedPlaylistItem>(
+                @"SELECT p.Id,
+                         p.Name,
+                         COALESCE(u.DisplayName, 'Khách') AS OwnerName,
+                         COALESCE(u.Email, 'guest') AS OwnerEmail,
+                         (SELECT COUNT(1) FROM PlaylistItems pi WHERE pi.PlaylistId = p.Id) AS TrackCount
+                  FROM Playlists p
+                  LEFT JOIN Users u ON u.Id = p.UserId
+                  ORDER BY p.CreatedAt DESC").ToList();
+        }
+
+        public static bool DeletePlaylistByManagement(int playlistId)
+        {
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return false;
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            connection.Open();
+            using var tran = connection.BeginTransaction();
+            try
+            {
+                connection.Execute("DELETE FROM PlaylistItems WHERE PlaylistId = @Id", new { Id = playlistId }, tran);
+                int rows = connection.Execute("DELETE FROM Playlists WHERE Id = @Id", new { Id = playlistId }, tran);
+                tran.Commit();
+                return rows > 0;
+            }
+            catch
+            {
+                tran.Rollback();
+                return false;
+            }
+        }
+
+        public static int ClearAllStreamCache()
+        {
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return 0;
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            return connection.Execute("DELETE FROM StreamCache");
         }
 
         public static User? Login(string emailOrUsername, string password)
@@ -672,6 +818,190 @@ namespace soundapp
                 
                 return connection.QueryFirstOrDefault<string>(sql, new { Query = $"%{query}%", UserId = CurrentUserId });
             }
+        }
+
+        // =====================================================================
+        // APP SETTINGS (OLLAMA AI CONFIG — ADMIN ONLY WRITE) & USER TASTE ENGINE
+        // =====================================================================
+        public static string GetSetting(string key, string defaultValue = "")
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                var val = connection.QueryFirstOrDefault<string>("SELECT Value FROM AppSettings WHERE Key = @Key", new { Key = key });
+                return string.IsNullOrWhiteSpace(val) ? defaultValue : val;
+            }
+            catch { return defaultValue; }
+        }
+
+        public static bool SetSetting(string key, string value)
+        {
+            if (App.CurrentUser?.IsAdmin != true)
+                return false;
+
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute(
+                    "INSERT OR REPLACE INTO AppSettings (Key, Value) VALUES (@Key, @Value)",
+                    new { Key = key, Value = value ?? "" });
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public static void RecordTasteSignal(string songTitle, string artistName, string url, string signalType, int? userIdOverride = null)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            string cleanSong = string.IsNullOrWhiteSpace(songTitle) ? "" : songTitle.Trim();
+            string cleanArtist = string.IsNullOrWhiteSpace(artistName) ? "" : artistName.Trim();
+            if (string.IsNullOrWhiteSpace(cleanSong)) return;
+
+            int uid = userIdOverride ?? CurrentUserId;
+            try
+            {
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute(
+                    @"INSERT INTO UserTasteSignals (UserId, ArtistName, SongTitle, Url, SignalType, HourOfDay, CreatedAt)
+                      VALUES (@UserId, @ArtistName, @SongTitle, @Url, @SignalType, @Hour, @Now)",
+                    new
+                    {
+                        UserId = uid,
+                        ArtistName = cleanArtist,
+                        SongTitle = cleanSong,
+                        Url = url,
+                        SignalType = signalType,
+                        Hour = DateTime.Now.Hour,
+                        Now = DateTime.Now
+                    });
+
+                // Giữ tối đa 300 tín hiệu gần nhất cho mỗi người dùng để DB luôn gọn nhẹ
+                connection.Execute(
+                    @"DELETE FROM UserTasteSignals
+                      WHERE UserId = @UserId
+                        AND Id NOT IN (SELECT Id FROM UserTasteSignals WHERE UserId = @UserId ORDER BY Id DESC LIMIT 300)",
+                    new { UserId = uid });
+            }
+            catch { }
+        }
+
+        private class TasteSignalRow
+        {
+            public string ArtistName { get; set; } = "";
+            public string SongTitle { get; set; } = "";
+            public string Url { get; set; } = "";
+            public string SignalType { get; set; } = "";
+        }
+
+        private static bool IsGenericArtist(string? artist)
+        {
+            if (string.IsNullOrWhiteSpace(artist)) return true;
+            string a = artist.Trim();
+            return a.Equals("Unknown Artist", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("Nghệ sĩ chưa rõ", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("Sound Studio", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("Nhạc trên máy", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static UserTasteProfile BuildUserTasteProfile(int? userIdOverride = null)
+        {
+            int uid = userIdOverride ?? CurrentUserId;
+            var profile = new UserTasteProfile();
+
+            int hour = DateTime.Now.Hour;
+            profile.TimeOfDayMood = hour switch
+            {
+                >= 5 and < 12 => "buổi sáng (năng động, tươi mới)",
+                >= 12 and < 18 => "buổi chiều (tập trung, nhẹ nhàng)",
+                >= 18 and < 22 => "buổi tối (thư giãn, giải trí)",
+                _ => "đêm khuya (chill, sâu lắng hoặc tập trung)"
+            };
+
+            try
+            {
+                var artistScores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                void AddScore(string? artist, int delta)
+                {
+                    if (IsGenericArtist(artist)) return;
+                    string key = artist!.Trim();
+                    artistScores[key] = artistScores.TryGetValue(key, out int cur) ? cur + delta : delta;
+                }
+
+                using var connection = new SqliteConnection(GetConnectionString());
+
+                // 1. Bài hát yêu thích (trọng số cao +5)
+                var favs = connection.Query<PlayHistory>(
+                    "SELECT Id, UserId, Title, Url, ThumbnailUrl, CreatedAt FROM Favorites WHERE UserId = @UserId ORDER BY CreatedAt DESC LIMIT 30",
+                    new { UserId = uid }).ToList();
+                foreach (var f in favs)
+                {
+                    profile.HeardUrls.Add(f.Url);
+                    AddScore(f.ArtistName, 5);
+                    if (profile.FavoriteSongs.Count < 8)
+                        profile.FavoriteSongs.Add(IsGenericArtist(f.ArtistName) ? f.SongTitle : $"{f.SongTitle} - {f.ArtistName}");
+                }
+
+                // 2. Bài trong Playlist của người dùng (+3)
+                var plTracks = connection.Query<PlayHistory>(
+                    @"SELECT pi.Id, p.UserId, pi.Title, pi.Url, pi.ThumbnailUrl, pi.CreatedAt
+                      FROM PlaylistItems pi
+                      INNER JOIN Playlists p ON p.Id = pi.PlaylistId
+                      WHERE p.UserId = @UserId
+                      ORDER BY pi.CreatedAt DESC LIMIT 40",
+                    new { UserId = uid }).ToList();
+                foreach (var p in plTracks)
+                {
+                    profile.HeardUrls.Add(p.Url);
+                    AddScore(p.ArtistName, 3);
+                }
+
+                // 3. Tín hiệu hành vi (Nghe trọn +3, Nghe +1, Skip sớm -2)
+                var signals = connection.Query<TasteSignalRow>(
+                    "SELECT ArtistName, SongTitle, Url, SignalType FROM UserTasteSignals WHERE UserId = @UserId ORDER BY Id DESC LIMIT 150",
+                    new { UserId = uid }).ToList();
+                foreach (var s in signals)
+                {
+                    profile.HeardUrls.Add(s.Url);
+                    int delta = s.SignalType switch
+                    {
+                        "complete" => 3,
+                        "skip" => -2,
+                        _ => 1
+                    };
+                    AddScore(s.ArtistName, delta);
+                }
+
+                // 4. Lịch sử nghe gần đây (+1)
+                var history = connection.Query<PlayHistory>(
+                    "SELECT Id, UserId, Title, Url, ThumbnailUrl, CreatedAt FROM PlayHistory WHERE UserId = @UserId ORDER BY CreatedAt DESC LIMIT 25",
+                    new { UserId = uid }).ToList();
+                foreach (var h in history)
+                {
+                    profile.HeardUrls.Add(h.Url);
+                    AddScore(h.ArtistName, 1);
+                    if (profile.RecentSongs.Count < 8)
+                        profile.RecentSongs.Add(IsGenericArtist(h.ArtistName) ? h.SongTitle : $"{h.SongTitle} - {h.ArtistName}");
+                }
+
+                profile.TopArtists = artistScores
+                    .Where(kv => kv.Value > 0)
+                    .OrderByDescending(kv => kv.Value)
+                    .Take(8)
+                    .Select(kv => kv.Key)
+                    .ToList();
+
+                profile.AvoidArtists = artistScores
+                    .Where(kv => kv.Value <= -2)
+                    .OrderBy(kv => kv.Value)
+                    .Take(5)
+                    .Select(kv => kv.Key)
+                    .ToList();
+            }
+            catch { }
+
+            return profile;
         }
     }
 }

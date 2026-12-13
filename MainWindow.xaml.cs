@@ -50,6 +50,9 @@ namespace soundapp
         private bool _isRightPanelOpen = true;
         private bool _isLeftSidebarCollapsed = false;
         private bool _isOpeningMiniPlayer = false;
+        private bool _isAiSearchMode = false;
+        private bool _hasRecordedCompleteSignal = false;
+        private int _currentTrackSessionUid = 0;
         private string _libraryFilter = "all"; // all | playlist | favorites
 
         private CancellationTokenSource? _playCts;
@@ -255,6 +258,213 @@ namespace soundapp
             }
         }
 
+        private void ToggleAiSearchMode_Click(object sender, RoutedEventArgs e)
+        {
+            _isAiSearchMode = !_isAiSearchMode;
+            AiSearchToggleBtn.Tag = _isAiSearchMode ? "active" : "off";
+            YoutubeUrlTextBox.Tag = _isAiSearchMode
+                ? "Mô tả tâm trạng/gu nhạc cho AI... (VD: nhạc chiến game giống K/DA)"
+                : "Bạn muốn nghe gì? (Tên bài, nghệ sĩ, link YouTube...)";
+            LoadAudioBtn.Content = _isAiSearchMode ? "Tìm AI" : "Tìm";
+            YoutubeUrlTextBox.Focus();
+
+            ShowNotification(
+                _isAiSearchMode
+                    ? $"Đã bật chế độ Tìm nhạc bằng AI ({OllamaAiService.ModelName}). Hãy nhập tâm trạng hoặc mô tả gu nhạc!"
+                    : "Đã chuyển về chế độ tìm kiếm nhanh thông thường.",
+                "info");
+        }
+
+        private async void AiDjForYou_Click(object sender, RoutedEventArgs e)
+        {
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = new CancellationTokenSource();
+            var token = _searchCts.Token;
+
+            HomeTopBtn.Tag = null;
+            HomeChipAll.Tag = null;
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = "active";
+            _activeLibraryItem = null;
+            LibraryList.SelectedItem = null;
+            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
+            HomeViewGrid.Visibility = Visibility.Visible;
+            if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
+            ClearHistoryBtn.Visibility = Visibility.Collapsed;
+            AiSummaryBanner.Visibility = Visibility.Visible;
+            AiEngineBadgeText.Text = OllamaAiService.IsEnabled ? $"Ollama • {OllamaAiService.ModelName}" : "Local Taste";
+            AiSummaryText.Text = "Đang phân tích hồ sơ gu nghe nhạc (yêu thích, playlist, lịch sử, khung giờ)...";
+            QueueAiTracksBtn.Visibility = Visibility.Collapsed;
+            HomeListTitleText.Text = "AI DJ — Dành riêng cho bạn";
+            HistoryCountText.Text = "Đang tạo...";
+            LoadAudioBtn.IsEnabled = false;
+
+            try
+            {
+                string? seedTitle = !string.IsNullOrEmpty(_currentSourceUrl) && _currentSongTitle != "Chưa có bài hát đang phát"
+                    ? _currentSongTitle
+                    : null;
+                string? seedArtist = seedTitle != null && _currentArtistName != "Nhạc trên máy" && _currentArtistName != "Sound Studio"
+                    ? _currentArtistName
+                    : null;
+
+                int uid = App.CurrentUser?.Id ?? 0;
+                var result = await RecommendationService.GetPersonalRecommendationsAsync(seedTitle, seedArtist, uid, token);
+                if (token.IsCancellationRequested) return;
+
+                RenderAiRecommendationTable(result, "AI DJ — Dành riêng cho bạn");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (token.IsCancellationRequested) return;
+                AiSummaryBanner.Visibility = Visibility.Collapsed;
+                LoadHistory();
+                ShowNotification($"Lỗi tạo danh sách AI DJ: {ex.Message}", "error");
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested)
+                    LoadAudioBtn.IsEnabled = true;
+            }
+        }
+
+        private async Task SearchByAiMoodToTableAsync(string prompt)
+        {
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = new CancellationTokenSource();
+            var token = _searchCts.Token;
+
+            LoadAudioBtn.IsEnabled = false;
+            HomeTopBtn.Tag = null;
+            HomeChipAll.Tag = null;
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = "active";
+            _activeLibraryItem = null;
+            LibraryList.SelectedItem = null;
+            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
+            HomeViewGrid.Visibility = Visibility.Visible;
+            if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
+            ClearHistoryBtn.Visibility = Visibility.Collapsed;
+            AiSummaryBanner.Visibility = Visibility.Visible;
+            AiEngineBadgeText.Text = OllamaAiService.IsEnabled ? $"Ollama • {OllamaAiService.ModelName}" : "Local Fallback";
+            AiSummaryText.Text = $"AI đang phân tích yêu cầu \"{prompt}\" kết hợp với gu nhạc của bạn...";
+            QueueAiTracksBtn.Visibility = Visibility.Collapsed;
+            HomeListTitleText.Text = $"AI Tìm nhạc: \"{prompt}\"";
+            HistoryCountText.Text = "Đang suy nghĩ...";
+
+            try
+            {
+                int uid = App.CurrentUser?.Id ?? 0;
+                var result = await RecommendationService.SearchByAiMoodAsync(prompt, uid, token);
+                if (token.IsCancellationRequested) return;
+
+                RenderAiRecommendationTable(result, $"AI Tìm nhạc: \"{prompt}\"");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (token.IsCancellationRequested) return;
+                AiSummaryBanner.Visibility = Visibility.Collapsed;
+                LoadHistory();
+                ShowNotification($"Lỗi tìm nhạc bằng AI: {ex.Message}", "error");
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested)
+                    LoadAudioBtn.IsEnabled = true;
+            }
+        }
+
+        private void RenderAiRecommendationTable(HybridRecommendationResult result, string heading)
+        {
+            var favSet = DatabaseManager.GetFavoriteUrlSet();
+            var rows = new List<DisplayTrackRow>();
+            int idx = 1;
+            foreach (var t in result.Tracks)
+            {
+                rows.Add(new DisplayTrackRow
+                {
+                    Index = idx++,
+                    SongTitle = t.Title,
+                    ArtistName = t.DisplayArtist,
+                    AlbumOrSource = string.IsNullOrWhiteSpace(t.Reason)
+                        ? (result.UsedOllamaAi ? "AI gợi ý" : "Theo gu của bạn")
+                        : t.Reason,
+                    DurationText = t.DurationText,
+                    UrlOrQuery = t.YoutubeUrl,
+                    SafeThumbnailUrl = t.SafeThumbnailUrl,
+                    IsCurrentlyPlaying = !string.IsNullOrEmpty(_currentSourceUrl) &&
+                        string.Equals(t.YoutubeUrl, _currentSourceUrl, StringComparison.OrdinalIgnoreCase),
+                    IsFavorited = favSet.Contains(t.YoutubeUrl),
+                    CanRemoveFromPlaylist = false
+                });
+            }
+
+            HomeListTitleText.Text = heading;
+            HistoryCountText.Text = $"{rows.Count} bài hát";
+            AiEngineBadgeText.Text = result.UsedOllamaAi ? $"Ollama • {result.ModelName}" : result.ModelName;
+            AiSummaryText.Text = result.Summary;
+            AiSummaryBanner.Visibility = Visibility.Visible;
+            QueueAiTracksBtn.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            HistoryList.ItemsSource = rows;
+            HistoryEmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (rows.Count == 0)
+                ShowNotification("AI chưa tìm được bài phù hợp. Hãy thử mô tả cụ thể hơn.", "warning");
+        }
+
+        private void QueueVisibleTracksBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (HistoryList.ItemsSource is not IEnumerable<DisplayTrackRow> rows) return;
+            int added = 0;
+            foreach (var row in rows)
+            {
+                if (!_queueItems.Any(q => string.Equals(q.YoutubeUrl, row.UrlOrQuery, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _queueItems.Add(new TrackItem
+                    {
+                        Title = row.SongTitle,
+                        ArtistName = row.ArtistName,
+                        YoutubeUrl = row.UrlOrQuery,
+                        ThumbnailUrl = row.SafeThumbnailUrl ?? ""
+                    });
+                    added++;
+                }
+            }
+            if (added > 0)
+            {
+                if (!_isRightPanelOpen) ToggleRightPanel_Click(this, new RoutedEventArgs());
+                SetRightPanelTab(showQueue: true);
+                ShowNotification($"Đã đưa {added} bài từ AI DJ vào Danh sách chờ.", "info");
+            }
+            else
+            {
+                ShowNotification("Các bài hát này đã có sẵn trong Danh sách chờ.", "info");
+            }
+        }
+
+        private void RecordSkipIfEarly()
+        {
+            if (string.IsNullOrWhiteSpace(_currentSourceUrl) || _hasRecordedCompleteSignal) return;
+            try
+            {
+                double total = TotalDuration.TotalSeconds;
+                double pos = CurrentPosition.TotalSeconds;
+                if (total > 45 && pos >= 2 && pos < 20)
+                {
+                    string sTitle = _currentSongTitle;
+                    string sArtist = _currentArtistName;
+                    string sUrl = _currentSourceUrl;
+                    int uid = _currentTrackSessionUid;
+                    _hasRecordedCompleteSignal = true;
+                    _ = Task.Run(() => DatabaseManager.RecordTasteSignal(sTitle, sArtist, sUrl, "skip", uid));
+                }
+            }
+            catch { }
+        }
+
         private async Task SearchTracksToTableAsync(string query)
         {
             _searchCts?.Cancel();
@@ -265,11 +475,13 @@ namespace soundapp
             LoadAudioBtn.IsEnabled = false;
             HomeTopBtn.Tag = "active";
             HomeChipAll.Tag = null;
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+            AiSummaryBanner.Visibility = Visibility.Collapsed;
             _activeLibraryItem = null;
             LibraryList.SelectedItem = null;
             PlaylistDetailGrid.Visibility = Visibility.Collapsed;
             HomeViewGrid.Visibility = Visibility.Visible;
-            QuickPickList.Visibility = Visibility.Collapsed;
+            if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
             ClearHistoryBtn.Visibility = Visibility.Collapsed;
             HomeListTitleText.Text = $"Đang tìm kiếm \"{query}\"...";
             HistoryCountText.Text = "";
@@ -426,10 +638,30 @@ namespace soundapp
                     ? "U"
                     : App.CurrentUser.DisplayName.Trim().Substring(0, 1).ToUpperInvariant();
 
-                // Chỉ tài khoản Admin mới nhìn thấy nút Quản trị hệ thống & nhãn ADMIN
+                // Phân quyền giao diện 3 cấp: Admin (toàn quyền) | Manager (quản lý app) | User (phổ thông)
                 bool isAdmin = App.CurrentUser.IsAdmin;
-                AdminPanelBtn.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
-                AdminRoleBadge.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+                bool isManager = App.CurrentUser.IsManager;
+                bool canManage = App.CurrentUser.CanAccessManagement;
+
+                AdminPanelBtn.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
+                AdminRoleBadge.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
+
+                if (isAdmin)
+                {
+                    AdminPanelBtn.Content = "Quản trị";
+                    AdminPanelBtn.ToolTip = "Quản trị hệ thống (Email OTP, Phân quyền & Quản lý toàn bộ — Admin)";
+                    AdminRoleBadgeText.Text = "ADMIN";
+                    AdminRoleBadge.Background = (Brush)Application.Current.FindResource("BrandAccentSubtleBrush");
+                    AdminRoleBadgeText.Foreground = (Brush)Application.Current.FindResource("BrandAccentHoverBrush");
+                }
+                else if (isManager)
+                {
+                    AdminPanelBtn.Content = "Quản lý";
+                    AdminPanelBtn.ToolTip = "Quản lý ứng dụng (Playlist, Bộ nhớ đệm & Tài khoản người dùng — Manager)";
+                    AdminRoleBadgeText.Text = "MANAGER";
+                    AdminRoleBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E10B981"));
+                    AdminRoleBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"));
+                }
             }
             else
             {
@@ -464,6 +696,8 @@ namespace soundapp
 
             HomeListTitleText.Text = "Nghe gần đây";
             HomeChipAll.Tag = "active";
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+            if (AiSummaryBanner != null) AiSummaryBanner.Visibility = Visibility.Collapsed;
 
             UpdateFavoriteButtonState();
             RefreshLibraryList();
@@ -472,9 +706,9 @@ namespace soundapp
 
         private void AdminPanelBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (App.CurrentUser?.IsAdmin != true)
+            if (App.CurrentUser?.CanAccessManagement != true)
             {
-                ShowNotification("Chỉ tài khoản Quản trị viên (Admin) mới có quyền truy cập mục này.", "warning");
+                ShowNotification("Chỉ tài khoản Quản trị viên (Admin) hoặc Quản lý (Manager) mới có quyền truy cập mục này.", "warning");
                 return;
             }
 
@@ -513,7 +747,6 @@ namespace soundapp
             _isLeftSidebarCollapsed = !_isLeftSidebarCollapsed;
             if (_isLeftSidebarCollapsed)
             {
-                // Nếu đang lọc "Playlist" mà rỗng thì tự chuyển về "Tất cả" để Mini Rail hiển thị sạch sẽ
                 if (_libraryFilter != "all" && LibraryList.Items.Count == 0)
                 {
                     _libraryFilter = "all";
@@ -523,21 +756,41 @@ namespace soundapp
                     RefreshLibraryList();
                 }
 
-                LeftSidebarCol.Width = new GridLength(72);
+                LeftSidebarCol.Width = new GridLength(68);
+                BrandTitleStack.Visibility = Visibility.Collapsed;
+                NavHomeLabel.Visibility = Visibility.Collapsed;
+                NavAiDjLabel.Visibility = Visibility.Collapsed;
+                NavDiscoverLabel.Visibility = Visibility.Collapsed;
+                NavLocalLabel.Visibility = Visibility.Collapsed;
                 LibraryHeaderTitle.Visibility = Visibility.Collapsed;
                 LibraryHeaderActions.Visibility = Visibility.Collapsed;
                 LibraryFilterRow.Visibility = Visibility.Collapsed;
                 PlaylistEmptyState.Visibility = Visibility.Collapsed;
+                UserProfileInfoStack.Visibility = Visibility.Collapsed;
+                LogoutBtn.Visibility = Visibility.Collapsed;
+                AdminPanelBtn.Visibility = Visibility.Collapsed;
+                AuthPanel.Visibility = Visibility.Collapsed;
                 ToggleLeftSidebarBtn.HorizontalAlignment = HorizontalAlignment.Center;
                 LibraryList.ItemTemplate = (DataTemplate)FindResource("LibraryCompactItemTemplate");
             }
             else
             {
-                LeftSidebarCol.Width = new GridLength(268);
+                LeftSidebarCol.Width = new GridLength(248);
+                BrandTitleStack.Visibility = Visibility.Visible;
+                NavHomeLabel.Visibility = Visibility.Visible;
+                NavAiDjLabel.Visibility = Visibility.Visible;
+                NavDiscoverLabel.Visibility = Visibility.Visible;
+                NavLocalLabel.Visibility = Visibility.Visible;
                 LibraryHeaderTitle.Visibility = Visibility.Visible;
                 LibraryHeaderActions.Visibility = Visibility.Visible;
                 LibraryFilterRow.Visibility = Visibility.Visible;
-                ToggleLeftSidebarBtn.HorizontalAlignment = HorizontalAlignment.Left;
+                UserProfileInfoStack.Visibility = Visibility.Visible;
+                LogoutBtn.Visibility = Visibility.Visible;
+                if (App.CurrentUser != null)
+                    AdminPanelBtn.Visibility = App.CurrentUser.CanAccessManagement ? Visibility.Visible : Visibility.Collapsed;
+                else
+                    AuthPanel.Visibility = Visibility.Visible;
+                ToggleLeftSidebarBtn.HorizontalAlignment = HorizontalAlignment.Right;
                 LibraryList.ItemTemplate = (DataTemplate)FindResource("LibraryFullItemTemplate");
                 PlaylistEmptyState.Visibility = LibraryList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -548,41 +801,22 @@ namespace soundapp
             _isRightPanelOpen = !_isRightPanelOpen;
             if (_isRightPanelOpen)
             {
-                RightPanelExpandedGrid.Visibility = Visibility.Visible;
-                RightPanelCollapsedStrip.Visibility = Visibility.Collapsed;
-                RightPanelCol.Width = new GridLength(296);
-                RightPanelGapCol.Width = new GridLength(8);
+                RightPanelBorder.Visibility = Visibility.Visible;
+                RightPanelCol.Width = new GridLength(284);
                 ToggleRightPanelBtn.Tag = null;
             }
             else
             {
-                // Thu gọn thành thanh mini 36px bên phải (<)
-                RightPanelExpandedGrid.Visibility = Visibility.Collapsed;
-                RightPanelCollapsedStrip.Visibility = Visibility.Visible;
-                RightPanelCol.Width = new GridLength(36);
-                RightPanelGapCol.Width = new GridLength(8);
+                RightPanelBorder.Visibility = Visibility.Collapsed;
+                RightPanelCol.Width = new GridLength(0);
                 ToggleRightPanelBtn.Tag = "closed";
             }
         }
 
-        private void RightPanelTab_Click(object sender, RoutedEventArgs e)
-        {
-            bool showQueue = ReferenceEquals(sender, RightTabQueueBtn);
-            SetRightPanelTab(showQueue);
-        }
-
-        private void SwitchToQueueTab_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_isRightPanelOpen) ToggleRightPanel_Click(this, new RoutedEventArgs());
-            SetRightPanelTab(showQueue: true);
-        }
-
         private void SetRightPanelTab(bool showQueue)
         {
-            RightTabNowPlayingBtn.Tag = showQueue ? null : "active";
-            RightTabQueueBtn.Tag = showQueue ? "active" : null;
-            NowPlayingTabView.Visibility = showQueue ? Visibility.Collapsed : Visibility.Visible;
-            QueueTabView.Visibility = showQueue ? Visibility.Visible : Visibility.Collapsed;
+            if (showQueue && !_isRightPanelOpen)
+                ToggleRightPanel_Click(this, new RoutedEventArgs());
         }
 
         private void HomeNavBtn_Click(object sender, RoutedEventArgs e)
@@ -592,6 +826,8 @@ namespace soundapp
             LibraryList.SelectedItem = null;
             HomeTopBtn.Tag = "active";
             HomeChipAll.Tag = "active";
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+            if (AiSummaryBanner != null) AiSummaryBanner.Visibility = Visibility.Collapsed;
             PlaylistDetailGrid.Visibility = Visibility.Collapsed;
             HomeViewGrid.Visibility = Visibility.Visible;
             HomeListTitleText.Text = "Nghe gần đây";
@@ -711,6 +947,16 @@ namespace soundapp
 
                     Dispatcher.Invoke(() =>
                     {
+                        if (!_hasRecordedCompleteSignal && !string.IsNullOrWhiteSpace(_currentSourceUrl))
+                        {
+                            _hasRecordedCompleteSignal = true;
+                            string sTitle = _currentSongTitle;
+                            string sArtist = _currentArtistName;
+                            string sUrl = _currentSourceUrl;
+                            int uid = _currentTrackSessionUid;
+                            _ = Task.Run(() => DatabaseManager.RecordTasteSignal(sTitle, sArtist, sUrl, "complete", uid));
+                        }
+
                         if (_isRepeatOne && _mfReader != null)
                         {
                             try
@@ -835,6 +1081,18 @@ namespace soundapp
                     }
 
                     PlaybackPositionChanged?.Invoke(current, total);
+
+                    // Ghi nhận tín hiệu "nghe trọn bài" khi nghe qua 60% thời lượng (>30s)
+                    if (!_hasRecordedCompleteSignal && total.TotalSeconds > 30 && current.TotalSeconds >= total.TotalSeconds * 0.60
+                        && !string.IsNullOrWhiteSpace(_currentSourceUrl))
+                    {
+                        _hasRecordedCompleteSignal = true;
+                        string sTitle = _currentSongTitle;
+                        string sArtist = _currentArtistName;
+                        string sUrl = _currentSourceUrl;
+                        int uid = _currentTrackSessionUid;
+                        _ = Task.Run(() => DatabaseManager.RecordTasteSignal(sTitle, sArtist, sUrl, "complete", uid));
+                    }
                 }
             }
             catch
@@ -930,6 +1188,7 @@ namespace soundapp
         {
             if (_queueItems.Count > 0)
             {
+                RecordSkipIfEarly();
                 PushCurrentToPreviousStack();
                 var nextTrack = _queueItems[0];
                 _queueItems.RemoveAt(0);
@@ -1183,6 +1442,8 @@ namespace soundapp
             {
                 HomeListTitleText.Text = "Nghe gần đây";
                 if (HomeChipAll != null) HomeChipAll.Tag = "active";
+                if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+                if (AiSummaryBanner != null) AiSummaryBanner.Visibility = Visibility.Collapsed;
 
                 var list = DatabaseManager.GetHistory() ?? new List<PlayHistory>();
                 var favSet = DatabaseManager.GetFavoriteUrlSet();
@@ -1219,8 +1480,9 @@ namespace soundapp
                 }
 
                 HistoryList.ItemsSource = rows;
-                QuickPickList.ItemsSource = rows.Take(6).ToList();
-                QuickPickList.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                QuickPickList.ItemsSource = rows.Take(8).ToList();
+                if (QuickPickSection != null)
+                    QuickPickSection.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 bool hasItems = rows.Count > 0;
                 HistoryEmptyState.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
@@ -1241,8 +1503,8 @@ namespace soundapp
             if (NextUpPreviewText != null)
             {
                 NextUpPreviewText.Text = count > 0
-                    ? $"{_queueItems[0].Title} — {_queueItems[0].DisplayArtist}"
-                    : "Chưa có bài kế tiếp. Bấm ✨ Khám phá để thêm nhạc.";
+                    ? $"Tiếp theo: {_queueItems[0].Title} — {_queueItems[0].DisplayArtist}"
+                    : "Chưa có bài kế tiếp trong hàng chờ";
             }
         }
 
@@ -1251,6 +1513,7 @@ namespace soundapp
             e.Handled = true;
             if ((sender as FrameworkElement)?.DataContext is DisplayTrackRow row)
             {
+                RecordSkipIfEarly();
                 PushCurrentToPreviousStack();
                 Dispatcher.InvokeAsync(() =>
                 {
@@ -1530,19 +1793,22 @@ namespace soundapp
                     _currentThumbnailUrl = finalThumb;
                     _currentYoutubeUrl = isYouTubeSource ? targetUrl : null;
                     _currentSourceUrl = targetUrl;
+                    _hasRecordedCompleteSignal = false;
+                    _currentTrackSessionUid = App.CurrentUser?.Id ?? 0;
                     UpdateTrackActionStates();
                     RefreshActiveTrackHighlights();
                     NotifyPlaybackStateChanged();
 
                     string songToSave = _currentSongTitle;
                     string artistToSave = _currentArtistName;
-                    int capturedSessionUid = App.CurrentUser?.Id ?? 0;
+                    int capturedSessionUid = _currentTrackSessionUid;
                     Task.Run(async () =>
                     {
                         try
                         {
                             if (!IsCurrentPlayRequest(requestId, token)) return;
                             DatabaseManager.AddHistory(songToSave, artistToSave, targetUrl, finalThumb, capturedSessionUid);
+                            DatabaseManager.RecordTasteSignal(songToSave, artistToSave, targetUrl, "play", capturedSessionUid);
                             _ = Dispatcher.InvokeAsync(() =>
                             {
                                 if (IsCurrentPlayRequest(requestId, token) && (App.CurrentUser?.Id ?? 0) == capturedSessionUid)
@@ -1563,7 +1829,9 @@ namespace soundapp
                             {
                                 var recommendations = await RecommendationService.GetRecommendationsAsync(
                                     songToSave,
-                                    artistToSave == "Nhạc trên máy" ? "" : artistToSave);
+                                    artistToSave == "Nhạc trên máy" ? "" : artistToSave,
+                                    capturedSessionUid,
+                                    token);
 
                                 if (!IsCurrentPlayRequest(requestId, token)) return;
 
@@ -1747,23 +2015,33 @@ namespace soundapp
 
                 if (string.IsNullOrEmpty(seedTitle))
                 {
-                    ShowNotification("Hãy mở ít nhất 1 bài hát để hệ thống phân tích gu nhạc và gợi ý.", "warning");
-                    return;
+                    var profile = DatabaseManager.BuildUserTasteProfile();
+                    if (!profile.HasData)
+                    {
+                        ShowNotification("Hãy nghe hoặc thả tim ít nhất 1 bài hát để AI học gu nhạc và gợi ý.", "warning");
+                        return;
+                    }
                 }
 
                 _isDiscoverLoading = true;
                 DiscoverNavBtn.IsEnabled = false;
-                ShowNotification($"Đang tạo danh sách gợi ý từ '{seedTitle}'...", "info");
+                ShowNotification(
+                    OllamaAiService.IsEnabled
+                        ? $"AI ({OllamaAiService.ModelName}) đang phân tích gu nhạc của bạn..."
+                        : $"Đang tạo danh sách gợi ý theo gu của bạn...",
+                    "info");
 
-                var recommendations = await RecommendationService.GetRecommendationsAsync(seedTitle, seedArtist);
+                int uid = App.CurrentUser?.Id ?? 0;
+                var recResult = await RecommendationService.GetPersonalRecommendationsAsync(seedTitle, seedArtist, uid);
 
-                if (recommendations != null && recommendations.Count > 0)
+                if (recResult.Tracks.Count > 0)
                 {
                     _queueItems.Clear();
-                    foreach (var track in recommendations) _queueItems.Add(track);
+                    foreach (var track in recResult.Tracks) _queueItems.Add(track);
                     if (!_isRightPanelOpen) ToggleRightPanel_Click(this, new RoutedEventArgs());
                     SetRightPanelTab(showQueue: true);
-                    ShowNotification($"Đã thêm {recommendations.Count} bài gợi ý vào Danh sách chờ.", "info");
+                    string sourceTag = recResult.UsedOllamaAi ? $"AI {recResult.ModelName}" : "Học gu nội bộ";
+                    ShowNotification($"[{sourceTag}] Đã thêm {recResult.Tracks.Count} bài hợp gu vào Hàng chờ.", "info");
                 }
                 else
                 {
@@ -2456,12 +2734,20 @@ namespace soundapp
             // Nếu là URL trực tiếp hoặc tệp nhạc trên máy -> phát ngay lập tức
             if (TryGetLocalPath(query, out _) || TryGetHttpUri(query, out _))
             {
+                RecordSkipIfEarly();
                 PushCurrentToPreviousStack();
                 _ = PlayTrackAsync(query);
                 return;
             }
 
-            // Nếu là từ khóa tìm kiếm -> hiển thị bảng danh sách kết quả để chọn bài muốn nghe!
+            // Nếu đang bật chế độ ✨ AI -> gửi cho Ollama kết hợp Hồ sơ gu cá nhân!
+            if (_isAiSearchMode)
+            {
+                _ = SearchByAiMoodToTableAsync(query);
+                return;
+            }
+
+            // Nếu là từ khóa tìm kiếm thông thường -> hiển thị bảng danh sách kết quả để chọn bài muốn nghe!
             _ = SearchTracksToTableAsync(query);
         }
 

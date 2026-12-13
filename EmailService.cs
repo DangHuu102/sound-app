@@ -51,6 +51,9 @@ namespace soundapp
         /// </summary>
         public static void SaveCredentials(string gmailAddress, string appPassword)
         {
+            if (App.CurrentUser?.IsAdmin != true)
+                throw new UnauthorizedAccessException("Chỉ tài khoản Quản trị viên (Admin) mới có quyền thay đổi cấu hình Email OTP.");
+
             ClearCredentials();
             string cleanPass = appPassword.Replace(" ", "").Trim();
             var cred = new NetworkCredential(gmailAddress.Trim(), cleanPass);
@@ -62,6 +65,9 @@ namespace soundapp
         /// </summary>
         public static void ClearCredentials()
         {
+            if (App.CurrentUser?.IsAdmin != true)
+                throw new UnauthorizedAccessException("Chỉ tài khoản Quản trị viên (Admin) mới có quyền xóa cấu hình Email OTP.");
+
             try { CredentialManager.RemoveCredentials(CredentialKey); } catch { }
         }
 

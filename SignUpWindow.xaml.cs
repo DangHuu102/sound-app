@@ -105,9 +105,10 @@ namespace soundapp
             }
 
             if (string.Equals(name, "admin", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(name, "administrator", StringComparison.OrdinalIgnoreCase))
+                string.Equals(name, "administrator", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "manager", StringComparison.OrdinalIgnoreCase))
             {
-                ShowError("Tên hiển thị này thuộc quyền quản trị hệ thống. Vui lòng chọn tên khác.");
+                ShowError("Tên hiển thị này thuộc nhóm quản trị/quản lý hệ thống. Vui lòng chọn tên khác.");
                 NameBox.Focus();
                 return;
             }
