@@ -11,8 +11,8 @@
         PreviewMouseWheel="Window_PreviewMouseWheel"
         Closed="Window_Closed">
 
-    <Border x:Name="CardRoot" Background="#F5111626" CornerRadius="16"
-            BorderBrush="#273252" BorderThickness="1"
+    <Border x:Name="CardRoot" Background="#F6161412" CornerRadius="14"
+            BorderBrush="#362E26" BorderThickness="1"
             Margin="8"
             MouseLeftButtonDown="Window_MouseLeftButtonDown">
         <Border.Effect>
@@ -102,12 +102,12 @@
                                         Cursor="Hand" Margin="0,0,12,0" ToolTip="Phát / Tạm dừng (Space)">
                                     <Button.Template>
                                         <ControlTemplate TargetType="{x:Type Button}">
-                                            <Border x:Name="CircleBd" Width="46" Height="46" CornerRadius="14" Background="{StaticResource BrandGradientBrush}">
+                                            <Border x:Name="CircleBd" Width="46" Height="46" CornerRadius="12" Background="{StaticResource BrandGradientBrush}">
                                                 <Border.Effect>
                                                     <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Opacity="0.55"/>
                                                 </Border.Effect>
                                                 <Path x:Name="PlayIconPath" Data="{StaticResource IconPlay}" Width="17" Height="17"
-                                                      Stretch="Uniform" Fill="#FFFFFF"
+                                                      Stretch="Uniform" Fill="#14100B"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2.5,0,0,0"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -174,7 +174,7 @@
 
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                         <Path Data="{StaticResource IconMusicNote}" Width="11" Height="11" Stretch="Uniform"
-                              Fill="{StaticResource StudioCyanBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                              Fill="{StaticResource BrandAccentHoverBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
                         <TextBlock x:Name="ArtistText" Text="Sound Studio"
                                    Foreground="#A1A1AA"
                                    FontFamily="Segoe UI Variable Display, Segoe UI"

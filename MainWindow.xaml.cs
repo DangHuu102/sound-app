@@ -48,12 +48,16 @@ namespace soundapp
         private bool _isRepeatOne = false;
         private bool _isDiscoverLoading = false;
         private bool _isRightPanelOpen = true;
-        private bool _isLeftSidebarCollapsed = false;
         private bool _isOpeningMiniPlayer = false;
         private bool _isAiSearchMode = false;
         private bool _hasRecordedCompleteSignal = false;
         private int _currentTrackSessionUid = 0;
         private string _libraryFilter = "all"; // all | playlist | favorites
+        private readonly Random _eqRng = new();
+        private readonly DispatcherTimer _eqTimer = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(125)
+        };
 
         private CancellationTokenSource? _playCts;
         private CancellationTokenSource? _searchCts;
@@ -123,6 +127,9 @@ namespace soundapp
             UpdateTrackActionStates();
 
             _seekTimer.Tick += SeekTimer_Tick;
+            _eqTimer.Tick += EqTimer_Tick;
+            PlaybackStateChanged += SyncEqAnimationState;
+            SetIdleEqHeights();
             SetupTrayIcon();
             InitAudioDevice();
             UpdateUserUI();
@@ -283,12 +290,13 @@ namespace soundapp
             var token = _searchCts.Token;
 
             HomeTopBtn.Tag = null;
+            if (LibraryTabBtn != null) LibraryTabBtn.Tag = null;
             HomeChipAll.Tag = null;
             if (HomeChipAiDj != null) HomeChipAiDj.Tag = "active";
             _activeLibraryItem = null;
             LibraryList.SelectedItem = null;
-            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
-            HomeViewGrid.Visibility = Visibility.Visible;
+            LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+            HomeWorkspaceGrid.Visibility = Visibility.Visible;
             if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
             ClearHistoryBtn.Visibility = Visibility.Collapsed;
             AiSummaryBanner.Visibility = Visibility.Visible;
@@ -338,12 +346,13 @@ namespace soundapp
 
             LoadAudioBtn.IsEnabled = false;
             HomeTopBtn.Tag = null;
+            if (LibraryTabBtn != null) LibraryTabBtn.Tag = null;
             HomeChipAll.Tag = null;
             if (HomeChipAiDj != null) HomeChipAiDj.Tag = "active";
             _activeLibraryItem = null;
             LibraryList.SelectedItem = null;
-            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
-            HomeViewGrid.Visibility = Visibility.Visible;
+            LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+            HomeWorkspaceGrid.Visibility = Visibility.Visible;
             if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
             ClearHistoryBtn.Visibility = Visibility.Collapsed;
             AiSummaryBanner.Visibility = Visibility.Visible;
@@ -474,13 +483,14 @@ namespace soundapp
 
             LoadAudioBtn.IsEnabled = false;
             HomeTopBtn.Tag = "active";
+            if (LibraryTabBtn != null) LibraryTabBtn.Tag = null;
             HomeChipAll.Tag = null;
             if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
             AiSummaryBanner.Visibility = Visibility.Collapsed;
             _activeLibraryItem = null;
             LibraryList.SelectedItem = null;
-            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
-            HomeViewGrid.Visibility = Visibility.Visible;
+            LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+            HomeWorkspaceGrid.Visibility = Visibility.Visible;
             if (QuickPickSection != null) QuickPickSection.Visibility = Visibility.Collapsed;
             ClearHistoryBtn.Visibility = Visibility.Collapsed;
             HomeListTitleText.Text = $"Đang tìm kiếm \"{query}\"...";
@@ -562,7 +572,6 @@ namespace soundapp
             bool isYoutube = !string.IsNullOrEmpty(_currentYoutubeUrl);
 
             if (HeroAddPlaylistBtn != null) HeroAddPlaylistBtn.IsEnabled = hasTrack;
-            if (BottomAddPlaylistBtn != null) BottomAddPlaylistBtn.IsEnabled = hasTrack;
             if (HeroDownloadBtn != null) HeroDownloadBtn.IsEnabled = isYoutube;
             UpdateFavoriteButtonState();
         }
@@ -574,11 +583,8 @@ namespace soundapp
 
             CurrentFileText.Text = _currentSongTitle;
             CurrentArtistText.Text = _currentArtistName;
-            BottomTrackTitleText.Text = "Chưa phát nhạc";
-            BottomArtistText.Text = "Sound Studio";
             YoutubeStatusText.Text = "SẴN SÀNG PHÁT";
             NowPlayingImage.Source = null;
-            BottomNowPlayingImage.Source = null;
         }
 
         private void SetNowPlayingMetadata(string rawTitle, string? artistOverride = null)
@@ -594,14 +600,11 @@ namespace soundapp
 
             CurrentFileText.Text = song;
             CurrentArtistText.Text = artist;
-            BottomTrackTitleText.Text = song;
-            BottomArtistText.Text = artist;
         }
 
         private void SetNowPlayingArtwork(string? thumbUrl)
         {
             NowPlayingImage.Source = null;
-            BottomNowPlayingImage.Source = null;
 
             string? normalized = ArtworkLoader.NormalizeUrl(thumbUrl);
             if (string.IsNullOrWhiteSpace(normalized))
@@ -617,14 +620,53 @@ namespace soundapp
 
             await Dispatcher.InvokeAsync(() =>
             {
-                // Only apply if still on the same track artwork
                 if (string.Equals(ArtworkLoader.NormalizeUrl(_currentThumbnailUrl), url, StringComparison.OrdinalIgnoreCase)
                     || string.IsNullOrEmpty(_currentThumbnailUrl))
                 {
                     NowPlayingImage.Source = bmp;
-                    BottomNowPlayingImage.Source = bmp;
                 }
             });
+        }
+
+        private void SyncEqAnimationState()
+        {
+            if (_isPlaying)
+                _eqTimer.Start();
+            else
+            {
+                _eqTimer.Stop();
+                SetIdleEqHeights();
+            }
+        }
+
+        private void SetIdleEqHeights()
+        {
+            if (EqBar1 == null) return;
+            EqBar1.Height = 3;
+            EqBar2.Height = 5;
+            EqBar3.Height = 4;
+            EqBar4.Height = 6;
+            EqBar5.Height = 4;
+            EqBar6.Height = 5;
+            EqBar7.Height = 3;
+        }
+
+        private void EqTimer_Tick(object? sender, EventArgs e)
+        {
+            if (!_isPlaying || EqBar1 == null)
+            {
+                _eqTimer.Stop();
+                SetIdleEqHeights();
+                return;
+            }
+
+            EqBar1.Height = _eqRng.Next(3, 12);
+            EqBar2.Height = _eqRng.Next(4, 14);
+            EqBar3.Height = _eqRng.Next(3, 13);
+            EqBar4.Height = _eqRng.Next(5, 14);
+            EqBar5.Height = _eqRng.Next(3, 13);
+            EqBar6.Height = _eqRng.Next(4, 14);
+            EqBar7.Height = _eqRng.Next(3, 11);
         }
 
         public void UpdateUserUI()
@@ -689,9 +731,10 @@ namespace soundapp
             {
                 _activeLibraryItem = null;
                 LibraryList.SelectedItem = null;
-                PlaylistDetailGrid.Visibility = Visibility.Collapsed;
-                HomeViewGrid.Visibility = Visibility.Visible;
+                LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+                HomeWorkspaceGrid.Visibility = Visibility.Visible;
                 HomeTopBtn.Tag = "active";
+                if (LibraryTabBtn != null) LibraryTabBtn.Tag = null;
             }
 
             HomeListTitleText.Text = "Nghe gần đây";
@@ -742,67 +785,47 @@ namespace soundapp
 
         private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
-        private void ToggleLeftSidebar_Click(object sender, RoutedEventArgs e)
+        private void OpenLibraryTab_Click(object sender, RoutedEventArgs e)
         {
-            _isLeftSidebarCollapsed = !_isLeftSidebarCollapsed;
-            if (_isLeftSidebarCollapsed)
-            {
-                if (_libraryFilter != "all" && LibraryList.Items.Count == 0)
-                {
-                    _libraryFilter = "all";
-                    FilterAllBtn.Tag = "active";
-                    FilterPlaylistBtn.Tag = null;
-                    FilterFavBtn.Tag = null;
-                    RefreshLibraryList();
-                }
+            HomeTopBtn.Tag = null;
+            if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+            LibraryTabBtn.Tag = "active";
 
-                LeftSidebarCol.Width = new GridLength(68);
-                BrandTitleStack.Visibility = Visibility.Collapsed;
-                NavHomeLabel.Visibility = Visibility.Collapsed;
-                NavAiDjLabel.Visibility = Visibility.Collapsed;
-                NavDiscoverLabel.Visibility = Visibility.Collapsed;
-                NavLocalLabel.Visibility = Visibility.Collapsed;
-                LibraryHeaderTitle.Visibility = Visibility.Collapsed;
-                LibraryHeaderActions.Visibility = Visibility.Collapsed;
-                LibraryFilterRow.Visibility = Visibility.Collapsed;
-                PlaylistEmptyState.Visibility = Visibility.Collapsed;
-                UserProfileInfoStack.Visibility = Visibility.Collapsed;
-                LogoutBtn.Visibility = Visibility.Collapsed;
-                AdminPanelBtn.Visibility = Visibility.Collapsed;
-                AuthPanel.Visibility = Visibility.Collapsed;
-                ToggleLeftSidebarBtn.HorizontalAlignment = HorizontalAlignment.Center;
-                LibraryList.ItemTemplate = (DataTemplate)FindResource("LibraryCompactItemTemplate");
-            }
-            else
+            HomeWorkspaceGrid.Visibility = Visibility.Collapsed;
+            LibraryWorkspaceGrid.Visibility = Visibility.Visible;
+
+            RefreshLibraryList();
+            if (_activeLibraryItem == null && LibraryList.Items.Count > 0)
             {
-                LeftSidebarCol.Width = new GridLength(248);
-                BrandTitleStack.Visibility = Visibility.Visible;
-                NavHomeLabel.Visibility = Visibility.Visible;
-                NavAiDjLabel.Visibility = Visibility.Visible;
-                NavDiscoverLabel.Visibility = Visibility.Visible;
-                NavLocalLabel.Visibility = Visibility.Visible;
-                LibraryHeaderTitle.Visibility = Visibility.Visible;
-                LibraryHeaderActions.Visibility = Visibility.Visible;
-                LibraryFilterRow.Visibility = Visibility.Visible;
-                UserProfileInfoStack.Visibility = Visibility.Visible;
-                LogoutBtn.Visibility = Visibility.Visible;
-                if (App.CurrentUser != null)
-                    AdminPanelBtn.Visibility = App.CurrentUser.CanAccessManagement ? Visibility.Visible : Visibility.Collapsed;
-                else
-                    AuthPanel.Visibility = Visibility.Visible;
-                ToggleLeftSidebarBtn.HorizontalAlignment = HorizontalAlignment.Right;
-                LibraryList.ItemTemplate = (DataTemplate)FindResource("LibraryFullItemTemplate");
-                PlaylistEmptyState.Visibility = LibraryList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                LibraryList.SelectedIndex = 0;
+            }
+            else if (_activeLibraryItem != null)
+            {
+                RefreshActiveLibraryDetail();
             }
         }
 
         private void ToggleRightPanel_Click(object sender, RoutedEventArgs e)
         {
+            // Nếu đang ở Bộ sưu tập và bấm nút Hàng chờ -> chuyển mượt về Khám phá và mở ngăn Hàng chờ
+            if (LibraryWorkspaceGrid.Visibility == Visibility.Visible)
+            {
+                LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+                HomeWorkspaceGrid.Visibility = Visibility.Visible;
+                HomeTopBtn.Tag = "active";
+                LibraryTabBtn.Tag = null;
+                _isRightPanelOpen = true;
+                RightPanelBorder.Visibility = Visibility.Visible;
+                RightPanelCol.Width = new GridLength(312);
+                ToggleRightPanelBtn.Tag = null;
+                return;
+            }
+
             _isRightPanelOpen = !_isRightPanelOpen;
             if (_isRightPanelOpen)
             {
                 RightPanelBorder.Visibility = Visibility.Visible;
-                RightPanelCol.Width = new GridLength(284);
+                RightPanelCol.Width = new GridLength(312);
                 ToggleRightPanelBtn.Tag = null;
             }
             else
@@ -815,8 +838,18 @@ namespace soundapp
 
         private void SetRightPanelTab(bool showQueue)
         {
-            if (showQueue && !_isRightPanelOpen)
-                ToggleRightPanel_Click(this, new RoutedEventArgs());
+            if (showQueue)
+            {
+                if (LibraryWorkspaceGrid.Visibility == Visibility.Visible)
+                {
+                    LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+                    HomeWorkspaceGrid.Visibility = Visibility.Visible;
+                    HomeTopBtn.Tag = "active";
+                    LibraryTabBtn.Tag = null;
+                }
+                if (!_isRightPanelOpen)
+                    ToggleRightPanel_Click(this, new RoutedEventArgs());
+            }
         }
 
         private void HomeNavBtn_Click(object sender, RoutedEventArgs e)
@@ -825,11 +858,12 @@ namespace soundapp
             _activeLibraryItem = null;
             LibraryList.SelectedItem = null;
             HomeTopBtn.Tag = "active";
+            if (LibraryTabBtn != null) LibraryTabBtn.Tag = null;
             HomeChipAll.Tag = "active";
             if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
             if (AiSummaryBanner != null) AiSummaryBanner.Visibility = Visibility.Collapsed;
-            PlaylistDetailGrid.Visibility = Visibility.Collapsed;
-            HomeViewGrid.Visibility = Visibility.Visible;
+            LibraryWorkspaceGrid.Visibility = Visibility.Collapsed;
+            HomeWorkspaceGrid.Visibility = Visibility.Visible;
             HomeListTitleText.Text = "Nghe gần đây";
             LoadHistory();
         }
@@ -1347,8 +1381,11 @@ namespace soundapp
                 AppVolumePopupSlider.Value = e.NewValue;
             if (_volumeProvider != null)
                 _volumeProvider.Volume = _isAppMuted ? 0f : _appVolume;
+            string volText = (int)(e.NewValue * 100) + "%";
             if (AppVolumePercentText != null)
-                AppVolumePercentText.Text = (int)(e.NewValue * 100) + "%";
+                AppVolumePercentText.Text = volText;
+            if (InlineVolumePercentText != null)
+                InlineVolumePercentText.Text = volText;
 
             _isSyncingAppVolume = false;
         }
@@ -1365,6 +1402,7 @@ namespace soundapp
                 if (AppVolumeSlider != null) AppVolumeSlider.Value = 0;
                 if (AppVolumePopupSlider != null) AppVolumePopupSlider.Value = 0;
                 if (AppVolumePercentText != null) AppVolumePercentText.Text = "0%";
+                if (InlineVolumePercentText != null) InlineVolumePercentText.Text = "0%";
             }
             else
             {
@@ -1374,7 +1412,9 @@ namespace soundapp
                 if (_volumeProvider != null) _volumeProvider.Volume = _appVolume;
                 if (AppVolumeSlider != null) AppVolumeSlider.Value = _appVolume;
                 if (AppVolumePopupSlider != null) AppVolumePopupSlider.Value = _appVolume;
-                if (AppVolumePercentText != null) AppVolumePercentText.Text = (int)(_appVolume * 100) + "%";
+                string volText = (int)(_appVolume * 100) + "%";
+                if (AppVolumePercentText != null) AppVolumePercentText.Text = volText;
+                if (InlineVolumePercentText != null) InlineVolumePercentText.Text = volText;
             }
             _isSyncingAppVolume = false;
         }
@@ -1480,7 +1520,7 @@ namespace soundapp
                 }
 
                 HistoryList.ItemsSource = rows;
-                QuickPickList.ItemsSource = rows.Take(8).ToList();
+                QuickPickList.ItemsSource = rows.Take(6).ToList();
                 if (QuickPickSection != null)
                     QuickPickSection.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1813,7 +1853,7 @@ namespace soundapp
                             {
                                 if (IsCurrentPlayRequest(requestId, token) && (App.CurrentUser?.Id ?? 0) == capturedSessionUid)
                                 {
-                                    if (HomeViewGrid.Visibility == Visibility.Visible && HomeListTitleText.Text == "Nghe gần đây")
+                                    if (HomeWorkspaceGrid.Visibility == Visibility.Visible && HomeListTitleText.Text == "Nghe gần đây")
                                         LoadHistory();
                                     else if (_activeLibraryItem != null)
                                         RefreshActiveLibraryDetail();
@@ -2097,7 +2137,7 @@ namespace soundapp
                 }
 
                 LibraryList.ItemsSource = combined;
-                PlaylistEmptyState.Visibility = (!_isLeftSidebarCollapsed && combined.Count == 0)
+                PlaylistEmptyState.Visibility = combined.Count == 0
                     ? Visibility.Visible
                     : Visibility.Collapsed;
             }
@@ -2110,8 +2150,10 @@ namespace soundapp
             {
                 _activeLibraryItem = item;
                 HomeTopBtn.Tag = null;
-                HomeViewGrid.Visibility = Visibility.Collapsed;
-                PlaylistDetailGrid.Visibility = Visibility.Visible;
+                if (HomeChipAiDj != null) HomeChipAiDj.Tag = null;
+                if (LibraryTabBtn != null) LibraryTabBtn.Tag = "active";
+                HomeWorkspaceGrid.Visibility = Visibility.Collapsed;
+                LibraryWorkspaceGrid.Visibility = Visibility.Visible;
                 RefreshActiveLibraryDetail();
             }
         }
@@ -2761,6 +2803,7 @@ namespace soundapp
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            _eqTimer.Stop();
             _playCts?.Cancel();
             _searchCts?.Cancel();
             _toastCts?.Cancel();

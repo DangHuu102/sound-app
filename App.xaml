@@ -4,32 +4,32 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- =================================================================== -->
-        <!-- 1. SOUND STUDIO MIDNIGHT AURORA DESIGN TOKENS (ORIGINAL PALETTE)    -->
+        <!-- 1. SOUND STUDIO HI-FI WARM CARBON & CHAMPAGNE AMBER TOKENS          -->
         <!-- =================================================================== -->
-        <Color x:Key="ColorBgShell">#090B11</Color>
-        <Color x:Key="ColorBgCanvas">#0C0F18</Color>
-        <Color x:Key="ColorBgSurface">#111624</Color>
-        <Color x:Key="ColorBgPlayerBar">#131829</Color>
-        <Color x:Key="ColorBgCard">#161C2E</Color>
-        <Color x:Key="ColorBgElevated">#1C2338</Color>
-        <Color x:Key="ColorBgHover">#232B45</Color>
-        <Color x:Key="ColorBgActive">#2B3554</Color>
+        <Color x:Key="ColorBgShell">#0D0C0B</Color>
+        <Color x:Key="ColorBgCanvas">#11100E</Color>
+        <Color x:Key="ColorBgSurface">#171513</Color>
+        <Color x:Key="ColorBgPlayerBar">#191614</Color>
+        <Color x:Key="ColorBgCard">#1D1A17</Color>
+        <Color x:Key="ColorBgElevated">#24201C</Color>
+        <Color x:Key="ColorBgHover">#2D2823</Color>
+        <Color x:Key="ColorBgActive">#38312B</Color>
 
-        <Color x:Key="ColorBorderSubtle">#1A2033</Color>
-        <Color x:Key="ColorBorderDefault">#262F4A</Color>
-        <Color x:Key="ColorBorderFocus">#7C6CFF</Color>
+        <Color x:Key="ColorBorderSubtle">#24201C</Color>
+        <Color x:Key="ColorBorderDefault">#332D27</Color>
+        <Color x:Key="ColorBorderFocus">#F59E0B</Color>
 
-        <Color x:Key="ColorBrandPrimary">#7C6CFF</Color>
-        <Color x:Key="ColorBrandHover">#9C90FF</Color>
-        <Color x:Key="ColorBrandPressed">#6352F5</Color>
+        <Color x:Key="ColorBrandPrimary">#F59E0B</Color>
+        <Color x:Key="ColorBrandHover">#FBBF24</Color>
+        <Color x:Key="ColorBrandPressed">#D97706</Color>
 
-        <Color x:Key="ColorTextPrimary">#F8FAFC</Color>
-        <Color x:Key="ColorTextSecondary">#94A3B8</Color>
-        <Color x:Key="ColorTextMuted">#64748B</Color>
+        <Color x:Key="ColorTextPrimary">#FAF7F2</Color>
+        <Color x:Key="ColorTextSecondary">#A8A29E</Color>
+        <Color x:Key="ColorTextMuted">#78716C</Color>
 
-        <Color x:Key="ColorSuccess">#10B981</Color>
-        <Color x:Key="ColorWarning">#F59E0B</Color>
-        <Color x:Key="ColorDanger">#F43F5E</Color>
+        <Color x:Key="ColorSuccess">#34D399</Color>
+        <Color x:Key="ColorWarning">#FB923C</Color>
+        <Color x:Key="ColorDanger">#FB7185</Color>
 
         <SolidColorBrush x:Key="BgShellBrush" Color="{StaticResource ColorBgShell}"/>
         <SolidColorBrush x:Key="BgCanvasBrush" Color="{StaticResource ColorBgCanvas}"/>
@@ -47,8 +47,8 @@
         <SolidColorBrush x:Key="BrandAccentBrush" Color="{StaticResource ColorBrandPrimary}"/>
         <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="{StaticResource ColorBrandHover}"/>
         <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="{StaticResource ColorBrandPressed}"/>
-        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#247C6CFF"/>
-        <SolidColorBrush x:Key="StudioCyanBrush" Color="#22D3EE"/>
+        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#26F59E0B"/>
+        <SolidColorBrush x:Key="StudioCyanBrush" Color="#FDE68A"/>
         <SolidColorBrush x:Key="StudioCoralBrush" Color="#FB7185"/>
 
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource ColorTextPrimary}"/>
@@ -60,38 +60,38 @@
         <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource ColorDanger}"/>
 
         <LinearGradientBrush x:Key="HomeAmbientGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#201B4B" Offset="0.0"/>
-            <GradientStop Color="#0F1B33" Offset="0.45"/>
-            <GradientStop Color="#0C0F18" Offset="1.0"/>
+            <GradientStop Color="#2C1D0E" Offset="0.0"/>
+            <GradientStop Color="#1C1510" Offset="0.45"/>
+            <GradientStop Color="#11100E" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="PlaylistTealGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#123A4E" Offset="0.0"/>
-            <GradientStop Color="#141F3B" Offset="0.5"/>
-            <GradientStop Color="#0C0F18" Offset="1.0"/>
+            <GradientStop Color="#332010" Offset="0.0"/>
+            <GradientStop Color="#211813" Offset="0.5"/>
+            <GradientStop Color="#141210" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="LikedSongsGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#F43F5E" Offset="0.0"/>
-            <GradientStop Color="#8B5CF6" Offset="0.58"/>
-            <GradientStop Color="#4F46E5" Offset="1.0"/>
+            <GradientStop Color="#E11D48" Offset="0.0"/>
+            <GradientStop Color="#F97316" Offset="0.65"/>
+            <GradientStop Color="#F59E0B" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="HeroCardGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#1E1B42" Offset="0.0"/>
-            <GradientStop Color="#13223A" Offset="0.55"/>
-            <GradientStop Color="#111626" Offset="1.0"/>
+            <GradientStop Color="#251B12" Offset="0.0"/>
+            <GradientStop Color="#1B1613" Offset="0.55"/>
+            <GradientStop Color="#151311" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#6366F1" Offset="0.0"/>
-            <GradientStop Color="#7C6CFF" Offset="0.55"/>
-            <GradientStop Color="#22D3EE" Offset="1.0"/>
+            <GradientStop Color="#F59E0B" Offset="0.0"/>
+            <GradientStop Color="#F97316" Offset="0.6"/>
+            <GradientStop Color="#FBBF24" Offset="1.0"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="CoverPlaceholderGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#1E2540" Offset="0.0"/>
-            <GradientStop Color="#121728" Offset="1.0"/>
+            <GradientStop Color="#2A231C" Offset="0.0"/>
+            <GradientStop Color="#181512" Offset="1.0"/>
         </LinearGradientBrush>
 
         <!-- =================================================================== -->
@@ -192,7 +192,7 @@
                                 <Setter TargetName="ThumbBd" Property="Background" Value="#66FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="ThumbBd" Property="Background" Value="#998B5CF6"/>
+                                <Setter TargetName="ThumbBd" Property="Background" Value="#99F59E0B"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -267,7 +267,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Slider}">
                         <Grid x:Name="SliderRoot" VerticalAlignment="Center" Background="Transparent" Height="18">
-                            <Border x:Name="Rail" Height="4" Background="#222A42" CornerRadius="2" VerticalAlignment="Center"/>
+                            <Border x:Name="Rail" Height="4" Background="#2E2924" CornerRadius="2" VerticalAlignment="Center"/>
                             <Track x:Name="PART_Track">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
@@ -393,7 +393,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ContextMenu}">
-                        <Border Background="#18181F"
+                        <Border Background="#1B1815"
                                 BorderBrush="{StaticResource BorderDefaultBrush}"
                                 BorderThickness="1"
                                 CornerRadius="10"
@@ -453,10 +453,10 @@
         <!-- 8. MODERN INPUTS (PURE XAML WATERMARK TEXTBOX & PASSWORDBOX)        -->
         <!-- =================================================================== -->
         <Style x:Key="ModernTextBox" TargetType="{x:Type TextBox}">
-            <Setter Property="Background" Value="#16161C"/>
+            <Setter Property="Background" Value="#1A1715"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="{StaticResource BrandAccentHoverBrush}"/>
-            <Setter Property="SelectionBrush" Value="#558B5CF6"/>
+            <Setter Property="SelectionBrush" Value="#55F59E0B"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,0"/>
@@ -500,11 +500,11 @@
                                 <Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#3E3E4E"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#4A4037"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderFocusBrush}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="#1B1B23"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#211D19"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -516,10 +516,10 @@
         </Style>
 
         <Style x:Key="ModernPasswordBox" TargetType="{x:Type PasswordBox}">
-            <Setter Property="Background" Value="#16161C"/>
+            <Setter Property="Background" Value="#1A1715"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="{StaticResource BrandAccentHoverBrush}"/>
-            <Setter Property="SelectionBrush" Value="#558B5CF6"/>
+            <Setter Property="SelectionBrush" Value="#55F59E0B"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="40,0,38,0"/>
@@ -544,11 +544,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#3E3E4E"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#4A4037"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderFocusBrush}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="#1B1B23"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#211D19"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -587,8 +587,8 @@
         <!-- =================================================================== -->
         <Style x:Key="PrimaryBtn" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="{StaticResource BrandAccentBrush}"/>
-            <Setter Property="Foreground" Value="#FAFAFA"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#14100B"/>
+            <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
             <Setter Property="Padding" Value="18,9"/>
@@ -756,13 +756,14 @@
             </Setter>
         </Style>
 
-        <!-- Filter Pill Button (supports Tag="active") -->
+        <!-- Warm Hi-Fi Console Filter Chip (supports Tag="active") -->
         <Style x:Key="FilterChipBtn" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="#232323"/>
-            <Setter Property="Foreground" Value="#FAFAFA"/>
+            <Setter Property="Background" Value="#1D1A17"/>
+            <Setter Property="Foreground" Value="#D6D3D1"/>
+            <Setter Property="BorderBrush" Value="#2E2924"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Height" Value="30"/>
             <Setter Property="Padding" Value="13,0"/>
-            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Medium"/>
@@ -770,16 +771,22 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#2E2E2E"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#292420"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#4A4037"/>
+                                <Setter Property="Foreground" Value="#FAF7F2"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
-                                <Setter TargetName="Bd" Property="Background" Value="#FAFAFA"/>
-                                <Setter Property="Foreground" Value="#000000"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#2BF59E0B"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrandAccentBrush}"/>
+                                <Setter Property="Foreground" Value="#FDE68A"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
