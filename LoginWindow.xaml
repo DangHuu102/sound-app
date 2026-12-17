@@ -8,7 +8,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize">
 
-    <Border Background="#151311" CornerRadius="16"
+    <Border Background="#131722" CornerRadius="16"
             BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1"
             Margin="14">
         <Border.Effect>

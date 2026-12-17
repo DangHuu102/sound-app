@@ -7,7 +7,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
 
-    <Border Background="#151311" CornerRadius="16"
+    <Border Background="#131722" CornerRadius="16"
             BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="10">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="5" Opacity="0.65"/>

@@ -12,7 +12,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
 
-    <Border Background="#151311" CornerRadius="14"
+    <Border Background="#131722" CornerRadius="14"
             BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="6" Opacity="0.72"/>
@@ -32,7 +32,7 @@
                     <Border x:Name="HeaderIconBox" Width="38" Height="38" CornerRadius="10"
                             Background="{StaticResource BrandGradientBrush}" Margin="0,0,12,0">
                         <Path Data="{StaticResource IconShield}" Width="18" Height="18" Stretch="Uniform"
-                              Fill="#14100B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                              Fill="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
@@ -59,28 +59,28 @@
 
             <!-- System Stats Strip -->
             <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
-                <Border Background="#1C1916" BorderBrush="#2D2823" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,6,0">
+                <Border Background="#191F2E" BorderBrush="#283147" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,6,0">
                     <StackPanel>
                         <TextBlock Text="Tổng tài khoản" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock x:Name="StatUsersText" Text="0" FontSize="20" FontWeight="Bold" Foreground="#FAF7F2" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="StatUsersText" Text="0" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="#1C1916" BorderBrush="#2D2823" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="3,0">
+                <Border Background="#191F2E" BorderBrush="#283147" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="3,0">
                     <StackPanel>
                         <TextBlock Text="Tổng Playlist" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
                         <TextBlock x:Name="StatPlaylistsText" Text="0" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrandAccentHoverBrush}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="#1C1916" BorderBrush="#2D2823" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="3,0">
+                <Border Background="#191F2E" BorderBrush="#283147" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="3,0">
                     <StackPanel>
                         <TextBlock Text="Lượt nghe đã lưu" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
                         <TextBlock x:Name="StatHistoryText" Text="0" FontSize="20" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="#1C1916" BorderBrush="#2D2823" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="6,0,0,0">
+                <Border Background="#191F2E" BorderBrush="#283147" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="6,0,0,0">
                     <StackPanel>
                         <TextBlock Text="Luồng đang đệm" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock x:Name="StatCacheText" Text="0" FontSize="20" FontWeight="Bold" Foreground="#FDE68A" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="StatCacheText" Text="0" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
             </UniformGrid>

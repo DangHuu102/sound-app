@@ -6,7 +6,7 @@
         Icon="pack://application:,,,/Assets/app_logo.png"
         Height="820" Width="1320" MinHeight="650" MinWidth="980"
         WindowStyle="None" ResizeMode="CanResize"
-        Background="#0D0C0B"
+        Background="#0B0D12"
         AllowDrop="True"
         DragOver="Window_DragOver"
         DragLeave="Window_DragLeave"
@@ -50,12 +50,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="SegBd" Property="Background" Value="#25211D"/>
-                                <Setter Property="Foreground" Value="#FAF7F2"/>
+                                <Setter TargetName="SegBd" Property="Background" Value="#21283A"/>
+                                <Setter Property="Foreground" Value="#F8FAFC"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="active">
                                 <Setter TargetName="SegBd" Property="Background" Value="{StaticResource BrandAccentBrush}"/>
-                                <Setter Property="Foreground" Value="#14100B"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
                                 <Setter Property="FontWeight" Value="Bold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -72,17 +72,17 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                        <Border x:Name="ItemBd" Background="#171513" BorderBrush="#26221E" BorderThickness="1"
+                        <Border x:Name="ItemBd" Background="#151923" BorderBrush="#21283A" BorderThickness="1"
                                 CornerRadius="10" Padding="10,9">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ItemBd" Property="Background" Value="#211D19"/>
-                                <Setter TargetName="ItemBd" Property="BorderBrush" Value="#3D362F"/>
+                                <Setter TargetName="ItemBd" Property="Background" Value="#1C2232"/>
+                                <Setter TargetName="ItemBd" Property="BorderBrush" Value="#313D5A"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemBd" Property="Background" Value="#2A2116"/>
+                                <Setter TargetName="ItemBd" Property="Background" Value="#1C2340"/>
                                 <Setter TargetName="ItemBd" Property="BorderBrush" Value="{StaticResource BrandAccentBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -101,7 +101,7 @@
                 </Grid.ColumnDefinitions>
 
                 <Border x:Name="CoverBg" Width="46" Height="46" CornerRadius="9"
-                        Background="#24201C" Margin="0,0,12,0">
+                        Background="#21283A" Margin="0,0,12,0">
                     <Grid>
                         <Path x:Name="DefaultIco" Data="{StaticResource IconPlaylist}" Width="17" Height="17"
                               Stretch="Uniform" Fill="{StaticResource BrandAccentHoverBrush}"
@@ -143,9 +143,9 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Hi-Fi Espresso Track Card Row Template -->
+        <!-- Hi-Fi Cool Graphite Track Card Row Template -->
         <DataTemplate x:Key="StudioTrackRowTemplate">
-            <Border x:Name="TrackRowBd" Background="#161412" BorderBrush="#24201C" BorderThickness="1"
+            <Border x:Name="TrackRowBd" Background="#141822" BorderBrush="#1F2536" BorderThickness="1"
                     CornerRadius="10" Height="56" Padding="10,0" Margin="0,0,0,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -176,7 +176,7 @@
                                                 Background="{StaticResource BrandAccentBrush}" Opacity="0"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <Path Data="{StaticResource IconPlay}" Width="10" Height="10"
-                                                  Stretch="Uniform" Fill="#14100B" Margin="1.5,0,0,0"
+                                                  Stretch="Uniform" Fill="#FFFFFF" Margin="1.5,0,0,0"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                     </Grid>
@@ -191,7 +191,7 @@
                                                 Background="{StaticResource CoverPlaceholderGradient}" Margin="0,0,12,0">
                                             <Grid>
                                                 <Path Data="{StaticResource IconMusicNote}" Width="14" Height="14" Stretch="Uniform"
-                                                      Fill="#6B5E52" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                      Fill="#4F5C7E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Image local:ArtworkLoader.SourceUrl="{Binding SafeThumbnailUrl}"
                                                        local:ArtworkLoader.DecodeWidth="96"
                                                        Width="40" Height="40" Stretch="UniformToFill">
@@ -212,7 +212,7 @@
                                         </StackPanel>
                                     </Grid>
 
-                                    <Border Grid.Column="2" Background="#1E1B18" BorderBrush="#2D2823" BorderThickness="1"
+                                    <Border Grid.Column="2" Background="#1B2130" BorderBrush="#283147" BorderThickness="1"
                                             CornerRadius="6" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock x:Name="RowAlbumTxt" Text="{Binding AlbumOrSource}"
                                                    FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
@@ -221,8 +221,8 @@
                                 </Grid>
                                 <ControlTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsCurrentlyPlaying}" Value="True">
-                                        <Setter TargetName="RowTitleTxt" Property="Foreground" Value="{StaticResource BrandAccentHoverBrush}"/>
-                                        <Setter TargetName="IdxText" Property="Foreground" Value="{StaticResource BrandAccentHoverBrush}"/>
+                                        <Setter TargetName="RowTitleTxt" Property="Foreground" Value="{StaticResource StudioCyanBrush}"/>
+                                        <Setter TargetName="IdxText" Property="Foreground" Value="{StaticResource StudioCyanBrush}"/>
                                     </DataTrigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="IdxText" Property="Opacity" Value="0"/>
@@ -267,8 +267,8 @@
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsCurrentlyPlaying}" Value="True">
-                    <Setter TargetName="TrackRowBd" Property="Background" Value="#241C13"/>
-                    <Setter TargetName="TrackRowBd" Property="BorderBrush" Value="#7A5114"/>
+                    <Setter TargetName="TrackRowBd" Property="Background" Value="#19213A"/>
+                    <Setter TargetName="TrackRowBd" Property="BorderBrush" Value="#3E4F8A"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsFavorited}" Value="True">
                     <Setter TargetName="RowFavBtn" Property="Opacity" Value="1"/>
@@ -276,8 +276,8 @@
                     <Setter TargetName="RowFavIcon" Property="Fill" Value="{StaticResource StudioCoralBrush}"/>
                 </DataTrigger>
                 <Trigger SourceName="TrackRowBd" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="TrackRowBd" Property="Background" Value="#201C18"/>
-                    <Setter TargetName="TrackRowBd" Property="BorderBrush" Value="#3D362F"/>
+                    <Setter TargetName="TrackRowBd" Property="Background" Value="#1B2132"/>
+                    <Setter TargetName="TrackRowBd" Property="BorderBrush" Value="#313D5A"/>
                     <Setter TargetName="RowFavBtn" Property="Opacity" Value="1"/>
                     <Setter TargetName="AddQueueRowBtn" Property="Opacity" Value="1"/>
                     <Setter TargetName="RemoveTrackRowBtn" Property="Opacity" Value="1"/>
@@ -316,7 +316,7 @@
             <!-- =============================================================== -->
             <!-- ROW 0: COMPACT TOP RIBBON (BRAND + HORIZONTAL TABS + SEARCH + USER) -->
             <!-- =============================================================== -->
-            <Border Grid.Row="0" Background="#0D0C0B" BorderBrush="#24201C" BorderThickness="0,0,0,1" Padding="14,0,10,0">
+            <Border Grid.Row="0" Background="#0B0D12" BorderBrush="#1E2434" BorderThickness="0,0,0,1" Padding="14,0,10,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -335,7 +335,7 @@
                     </StackPanel>
 
                     <!-- Horizontal Segmented Studio Navigation (Replaces Left Sidebar!) -->
-                    <Border Grid.Column="1" Background="#171513" BorderBrush="#292420" BorderThickness="1"
+                    <Border Grid.Column="1" Background="#151923" BorderBrush="#242C40" BorderThickness="1"
                             CornerRadius="9" Padding="3" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <StackPanel Orientation="Horizontal">
@@ -364,16 +364,16 @@
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <Border.Style>
                             <Style TargetType="{x:Type Border}">
-                                <Setter Property="Background" Value="#171513"/>
-                                <Setter Property="BorderBrush" Value="#2B2621"/>
+                                <Setter Property="Background" Value="#151923"/>
+                                <Setter Property="BorderBrush" Value="#252D42"/>
                                 <Setter Property="BorderThickness" Value="1"/>
                                 <Style.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="BorderBrush" Value="#423A32"/>
+                                        <Setter Property="BorderBrush" Value="#374363"/>
                                     </Trigger>
                                     <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                        <Setter Property="Background" Value="#1F1C19"/>
-                                        <Setter Property="BorderBrush" Value="{StaticResource BrandAccentBrush}"/>
+                                        <Setter Property="Background" Value="#1A202F"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource StudioCyanBrush}"/>
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
@@ -396,7 +396,7 @@
                                      KeyDown="YoutubeUrlTextBox_KeyDown"
                                      TextChanged="YoutubeUrlTextBox_TextChanged"
                                      Background="Transparent" BorderThickness="0"
-                                     Foreground="#FAF7F2" CaretBrush="#F59E0B" SelectionBrush="#55F59E0B"
+                                     Foreground="#F8FAFC" CaretBrush="#38BDF8" SelectionBrush="#556366F1"
                                      FontSize="12" VerticalContentAlignment="Center" Padding="0">
                                 <TextBox.Template>
                                     <ControlTemplate TargetType="{x:Type TextBox}">
@@ -431,26 +431,26 @@
                                     ToolTip="Bật / Tắt tìm nhạc bằng AI theo tâm trạng (Ollama)">
                                 <Button.Template>
                                     <ControlTemplate TargetType="{x:Type Button}">
-                                        <Border x:Name="AiBd" Background="#24201C" BorderBrush="#38312B" BorderThickness="1"
+                                        <Border x:Name="AiBd" Background="#1E2538" BorderBrush="#2E3854" BorderThickness="1"
                                                 CornerRadius="6" Padding="7,0">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Path x:Name="AiIco" Data="{StaticResource IconSparkles}" Width="10" Height="10"
-                                                      Stretch="Uniform" Fill="#A8A29E" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                                      Stretch="Uniform" Fill="#94A3B8" Margin="0,0,3,0" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="AiTxt" Text="AI" FontSize="10.5" FontWeight="Bold"
-                                                           Foreground="#A8A29E" VerticalAlignment="Center"/>
+                                                           Foreground="#94A3B8" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="AiBd" Property="BorderBrush" Value="{StaticResource BrandAccentBrush}"/>
-                                                <Setter TargetName="AiTxt" Property="Foreground" Value="#FDE68A"/>
-                                                <Setter TargetName="AiIco" Property="Fill" Value="{StaticResource BrandAccentHoverBrush}"/>
+                                                <Setter TargetName="AiBd" Property="BorderBrush" Value="{StaticResource StudioCyanBrush}"/>
+                                                <Setter TargetName="AiTxt" Property="Foreground" Value="#F8FAFC"/>
+                                                <Setter TargetName="AiIco" Property="Fill" Value="{StaticResource StudioCyanBrush}"/>
                                             </Trigger>
                                             <Trigger Property="Tag" Value="active">
-                                                <Setter TargetName="AiBd" Property="Background" Value="{StaticResource BrandAccentBrush}"/>
-                                                <Setter TargetName="AiBd" Property="BorderBrush" Value="{StaticResource BrandAccentHoverBrush}"/>
-                                                <Setter TargetName="AiIco" Property="Fill" Value="#14100B"/>
-                                                <Setter TargetName="AiTxt" Property="Foreground" Value="#14100B"/>
+                                                <Setter TargetName="AiBd" Property="Background" Value="{StaticResource BrandGradientBrush}"/>
+                                                <Setter TargetName="AiBd" Property="BorderBrush" Value="{StaticResource StudioCyanBrush}"/>
+                                                <Setter TargetName="AiIco" Property="Fill" Value="#FFFFFF"/>
+                                                <Setter TargetName="AiTxt" Property="Foreground" Value="#FFFFFF"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -462,8 +462,8 @@
                                 <Button.Template>
                                     <ControlTemplate TargetType="{x:Type Button}">
                                         <Border x:Name="Bd" Background="{StaticResource BrandAccentBrush}" CornerRadius="6" Padding="10,0">
-                                            <TextBlock x:Name="LoadAudioTxt" Text="{TemplateBinding Content}" FontSize="11" FontWeight="Bold"
-                                                       Foreground="#14100B" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="LoadAudioTxt" Text="{TemplateBinding Content}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
@@ -491,28 +491,28 @@
                                 <Button.Template>
                                     <ControlTemplate TargetType="{x:Type Button}">
                                         <Border x:Name="Bd" Background="{StaticResource BrandAccentSubtleBrush}"
-                                                BorderBrush="#55F59E0B" BorderThickness="1" CornerRadius="7" Padding="9,0">
+                                                BorderBrush="#556366F1" BorderThickness="1" CornerRadius="7" Padding="9,0">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Path Data="{StaticResource IconShield}" Width="11" Height="11" Stretch="Uniform"
-                                                      Fill="{StaticResource BrandAccentHoverBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                      Fill="{StaticResource StudioCyanBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{TemplateBinding Content}" FontSize="11.5" FontWeight="SemiBold"
-                                                           Foreground="#FDE68A" VerticalAlignment="Center"/>
+                                                           Foreground="#E0E7FF" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="#40F59E0B"/>
+                                                <Setter TargetName="Bd" Property="Background" Value="#406366F1"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
 
-                            <Border Background="#1B1815" BorderBrush="#2D2823" BorderThickness="1" CornerRadius="8" Padding="4,3,9,3" VerticalAlignment="Center">
+                            <Border Background="#161B26" BorderBrush="#273047" BorderThickness="1" CornerRadius="8" Padding="4,3,9,3" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource BrandGradientBrush}" Margin="0,0,6,0">
                                         <TextBlock x:Name="UserAvatarInitial" Text="U" FontSize="11" FontWeight="Bold"
-                                                   Foreground="#14100B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <TextBlock x:Name="UserNameText" Text="Người dùng" FontSize="12" FontWeight="SemiBold"
                                                Foreground="#FAF7F2" VerticalAlignment="Center" MaxWidth="92" TextTrimming="CharacterEllipsis"/>
@@ -538,7 +538,7 @@
                             <Button Content="Đăng nhập" Click="Login_Click" Style="{StaticResource PrimaryBtn}" Padding="11,5" FontSize="12"/>
                         </StackPanel>
 
-                        <Border Width="1" Height="16" Background="#2B2621" Margin="8,0,4,0"/>
+                        <Border Width="1" Height="16" Background="#252D42" Margin="8,0,4,0"/>
 
                         <Button Click="MinimizeWindow_Click" Style="{StaticResource WindowCtrlBtn}" Width="30" Height="26"
                                 ToolTip="Thu nhỏ thành khung Mini Player nổi">
@@ -573,7 +573,7 @@
             <!-- =============================================================== -->
             <!-- ROW 1: SIGNATURE TOP-MOUNTED HI-FI MASTER AUDIO DECK            -->
             <!-- =============================================================== -->
-            <Border Grid.Row="1" Background="{StaticResource HeroCardGradient}" BorderBrush="#2E2822" BorderThickness="0,0,0,1" Padding="18,12">
+            <Border Grid.Row="1" Background="{StaticResource HeroCardGradient}" BorderBrush="#242C42" BorderThickness="0,0,0,1" Padding="18,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="310"/>
@@ -588,17 +588,17 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- 76x76 Warm Framed Album Art -->
+                        <!-- 76x76 Framed Album Art -->
                         <Border Grid.Column="0" Width="76" Height="76" CornerRadius="11"
                                 Background="{StaticResource CoverPlaceholderGradient}"
-                                BorderBrush="#44F59E0B" BorderThickness="1" Margin="0,0,14,0">
+                                BorderBrush="#446366F1" BorderThickness="1" Margin="0,0,14,0">
                             <Border.Effect>
                                 <DropShadowEffect Color="Black" BlurRadius="16" ShadowDepth="3" Opacity="0.55"/>
                             </Border.Effect>
                             <Grid>
                                 <Border x:Name="NowPlayingClipMask" Background="Black" CornerRadius="10"/>
                                 <Path Data="{StaticResource IconDisc}" Width="34" Height="34" Stretch="Uniform"
-                                      Fill="#574B3E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                      Fill="#445075" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Image x:Name="NowPlayingImage" Stretch="UniformToFill">
                                     <Image.OpacityMask>
                                         <VisualBrush Visual="{Binding ElementName=NowPlayingClipMask}"/>
@@ -610,9 +610,9 @@
                         <!-- Live Status + 7-Bar Animated EQ + Metadata + Actions -->
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
-                                <Border Background="#24F59E0B" CornerRadius="4" Padding="6,1">
+                                <Border Background="#266366F1" CornerRadius="4" Padding="6,1">
                                     <TextBlock x:Name="YoutubeStatusText" Text="SẴN SÀNG PHÁT" FontSize="9" FontWeight="Bold"
-                                               Foreground="{StaticResource BrandAccentHoverBrush}"/>
+                                               Foreground="{StaticResource StudioCyanBrush}"/>
                                 </Border>
 
                                 <!-- Live 7-Bar Acoustic EQ Visualizer -->
@@ -637,9 +637,9 @@
                                         Cursor="Hand" Width="24" Height="24" Margin="0,0,4,0" ToolTip="Thêm / Bỏ khỏi Bài hát đã thích">
                                     <Button.Template>
                                         <ControlTemplate TargetType="{x:Type Button}">
-                                            <Border x:Name="Bd" Background="#221E1A" CornerRadius="6">
+                                            <Border x:Name="Bd" Background="#1D2336" CornerRadius="6">
                                                 <Path x:Name="HeartIcon" Data="{StaticResource IconHeartOutline}"
-                                                      Width="12" Height="12" Stretch="Uniform" Fill="#A8A29E"
+                                                      Width="12" Height="12" Stretch="Uniform" Fill="#94A3B8"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -686,11 +686,11 @@
                     <StackPanel Grid.Column="1" MaxWidth="560" VerticalAlignment="Center" Margin="18,0">
                         <Grid Margin="0,0,0,8">
                             <!-- Left LED Current Time -->
-                            <Border Background="#12100E" BorderBrush="#2A241F" BorderThickness="1" CornerRadius="6"
+                            <Border Background="#0E121C" BorderBrush="#252E45" BorderThickness="1" CornerRadius="6"
                                     Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
                                 <TextBlock x:Name="CurrentTimeText" Text="0:00"
                                            FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource BrandAccentHoverBrush}"/>
+                                           Foreground="{StaticResource StudioCyanBrush}"/>
                             </Border>
 
                             <!-- Center Tactile Buttons -->
@@ -707,7 +707,7 @@
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
 
-                                <!-- Signature Champagne-Amber Hi-Fi Play/Pause Key -->
+                                <!-- Signature Cobalt-Sky Hi-Fi Play/Pause Key -->
                                 <Button x:Name="PlayPauseBtn" Click="PlayButton_Click" Tag="paused"
                                         Cursor="Hand" Margin="0,0,12,0" ToolTip="Phát / Tạm dừng (Space)">
                                     <Button.Template>
@@ -715,10 +715,10 @@
                                             <Border x:Name="DeckPlayBd" Width="46" Height="38" CornerRadius="11"
                                                     Background="{StaticResource BrandGradientBrush}">
                                                 <Border.Effect>
-                                                    <DropShadowEffect Color="#F59E0B" BlurRadius="14" ShadowDepth="0" Opacity="0.38"/>
+                                                    <DropShadowEffect Color="#6366F1" BlurRadius="14" ShadowDepth="0" Opacity="0.42"/>
                                                 </Border.Effect>
                                                 <Path x:Name="PlayIconPath" Data="{StaticResource IconPlay}" Width="15" Height="15"
-                                                      Stretch="Uniform" Fill="#14100B"
+                                                      Stretch="Uniform" Fill="#FFFFFF"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -748,7 +748,7 @@
                             </StackPanel>
 
                             <!-- Right LED Total Time -->
-                            <Border Background="#12100E" BorderBrush="#2A241F" BorderThickness="1" CornerRadius="6"
+                            <Border Background="#0E121C" BorderBrush="#252E45" BorderThickness="1" CornerRadius="6"
                                     Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <TextBlock x:Name="TotalTimeText" Text="0:00"
                                            FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11.5"
@@ -772,27 +772,27 @@
                                     Height="28" Margin="0,0,6,0" ToolTip="Mở / Đóng ngăn Hàng chờ">
                                 <Button.Template>
                                     <ControlTemplate TargetType="{x:Type Button}">
-                                        <Border x:Name="QBd" Background="#241D15" BorderBrush="#4A3820" BorderThickness="1"
+                                        <Border x:Name="QBd" Background="#1B2238" BorderBrush="#34426B" BorderThickness="1"
                                                 CornerRadius="7" Padding="9,0">
                                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="Tag" Value="closed">
-                                                <Setter TargetName="QBd" Property="Background" Value="#1B1815"/>
-                                                <Setter TargetName="QBd" Property="BorderBrush" Value="#2D2823"/>
+                                                <Setter TargetName="QBd" Property="Background" Value="#151923"/>
+                                                <Setter TargetName="QBd" Property="BorderBrush" Value="#252D42"/>
                                             </Trigger>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="QBd" Property="Background" Value="#2F2519"/>
+                                                <Setter TargetName="QBd" Property="Background" Value="#232C47"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path Data="{StaticResource IconQueue}" Width="12" Height="12" Stretch="Uniform"
-                                          Fill="{StaticResource BrandAccentHoverBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Hàng chờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#FAF7F2" VerticalAlignment="Center"/>
+                                          Fill="{StaticResource StudioCyanBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Hàng chờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="QueueCountText" Text="" FontSize="11" FontWeight="Bold"
-                                               Foreground="{StaticResource BrandAccentHoverBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                               Foreground="{StaticResource StudioCyanBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -806,7 +806,7 @@
                                    Placement="Bottom" VerticalOffset="8" HorizontalOffset="-180"
                                    StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                                    Closed="VolumeMixerPopup_Closed">
-                                <Border Width="292" Background="#1A1715" BorderBrush="{StaticResource BorderDefaultBrush}"
+                                <Border Width="292" Background="#151A26" BorderBrush="{StaticResource BorderDefaultBrush}"
                                         BorderThickness="1" CornerRadius="12" Padding="16" Margin="10">
                                     <Border.Effect>
                                         <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="6" Opacity="0.72"/>
@@ -815,7 +815,7 @@
                                         <TextBlock Text="Bộ trộn âm lượng" FontSize="13.5" FontWeight="Bold" Margin="0,0,0,14"/>
                                         <Grid Margin="0,0,0,4">
                                             <TextBlock Text="Âm lượng ứng dụng" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource BrandAccentHoverBrush}"/>
+                                                       Foreground="{StaticResource StudioCyanBrush}"/>
                                             <TextBlock x:Name="AppVolumePercentText" Text="100%"
                                                        FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11.5"
                                                        Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right"/>
@@ -824,7 +824,7 @@
                                                 Minimum="0" Maximum="1" Value="1"
                                                 ValueChanged="AppVolumeSlider_ValueChanged" Margin="0,0,0,14"/>
 
-                                        <Border Height="1" Background="#2E2924" Margin="0,0,0,12"/>
+                                        <Border Height="1" Background="#262F45" Margin="0,0,0,12"/>
 
                                         <Grid Margin="0,0,0,2">
                                             <StackPanel>
@@ -852,7 +852,7 @@
                         </StackPanel>
 
                         <!-- Tactile Inline Volume Strip -->
-                        <Border Background="#12100E" BorderBrush="#292420" BorderThickness="1" CornerRadius="8" Padding="6,3,10,3">
+                        <Border Background="#0E121C" BorderBrush="#232B40" BorderThickness="1" CornerRadius="8" Padding="6,3,10,3">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="MuteBtn" Click="MuteBtn_Click" ToolTip="Bật / Tắt tiếng (Ctrl+M)"
                                         Width="26" Height="26" Cursor="Hand" Margin="0,0,4,0">
@@ -860,7 +860,7 @@
                                         <ControlTemplate TargetType="{x:Type Button}">
                                             <Border x:Name="Bd" Background="Transparent" CornerRadius="6">
                                                 <Path x:Name="PART_Icon" Data="{StaticResource IconVolume}"
-                                                      Width="14" Height="14" Stretch="Uniform" Fill="#A8A29E"
+                                                      Width="14" Height="14" Stretch="Uniform" Fill="#94A3B8"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -927,7 +927,7 @@
 
                                 <!-- AI DJ VIBE BANNER -->
                                 <Border x:Name="AiSummaryBanner" Visibility="Collapsed"
-                                        Background="#241B11" BorderBrush="#66F59E0B" BorderThickness="1"
+                                        Background="#171E38" BorderBrush="#5538BDF8" BorderThickness="1"
                                         CornerRadius="12" Padding="14,11" Margin="0,0,0,16">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -938,17 +938,17 @@
                                         <Border Grid.Column="0" Width="34" Height="34" CornerRadius="9"
                                                 Background="{StaticResource BrandGradientBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
                                             <Path Data="{StaticResource IconSparkles}" Width="16" Height="16" Stretch="Uniform"
-                                                  Fill="#14100B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                  Fill="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="SOUND STUDIO AI DJ" FontSize="10.5" FontWeight="Bold"
-                                                           Foreground="{StaticResource BrandAccentHoverBrush}"/>
+                                                           Foreground="{StaticResource StudioCyanBrush}"/>
                                                 <Border Background="#26000000" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="AiEngineBadgeText" Text="Ollama" FontSize="10" FontWeight="SemiBold" Foreground="#FDE68A"/>
+                                                    <TextBlock x:Name="AiEngineBadgeText" Text="Ollama" FontSize="10" FontWeight="SemiBold" Foreground="#E0E7FF"/>
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock x:Name="AiSummaryText" Text="" FontSize="12.5" Foreground="#FAF7F2"
+                                            <TextBlock x:Name="AiSummaryText" Text="" FontSize="12.5" Foreground="#F8FAFC"
                                                        TextWrapping="Wrap" Margin="0,3,10,0"/>
                                         </StackPanel>
                                         <Button x:Name="QueueAiTracksBtn" Grid.Column="2" Content="Đưa vào hàng chờ"
@@ -973,7 +973,7 @@
                                                         HorizontalContentAlignment="Stretch" Padding="0" Margin="5,0,5,10">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="{x:Type Button}">
-                                                            <Border x:Name="EdCard" Height="78" Background="#171513" BorderBrush="#28231E"
+                                                            <Border x:Name="EdCard" Height="78" Background="#151923" BorderBrush="#232B3E"
                                                                     BorderThickness="1" CornerRadius="11" Padding="8">
                                                                 <Grid>
                                                                     <Grid.ColumnDefinitions>
@@ -986,7 +986,7 @@
                                                                             Background="{StaticResource CoverPlaceholderGradient}" ClipToBounds="True">
                                                                         <Grid>
                                                                             <Path Data="{StaticResource IconMusicNote}" Width="18" Height="18" Stretch="Uniform"
-                                                                                  Fill="#5C5044" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                  Fill="#4E5C80" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                             <Image local:ArtworkLoader.SourceUrl="{Binding SafeThumbnailUrl}"
                                                                                    local:ArtworkLoader.DecodeWidth="140"
                                                                                    Width="60" Height="60" Stretch="UniformToFill"/>
@@ -995,7 +995,7 @@
 
                                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="11,0,6,0">
                                                                         <TextBlock Text="{Binding SongTitle}" FontSize="13" FontWeight="Bold"
-                                                                                   Foreground="#FAF7F2" TextTrimming="CharacterEllipsis"/>
+                                                                                   Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
                                                                         <TextBlock Text="{Binding ArtistName}" FontSize="11.5"
                                                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                                                    Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
@@ -1005,14 +1005,14 @@
                                                                             Background="{StaticResource BrandAccentBrush}" Opacity="0"
                                                                             VerticalAlignment="Center" Margin="0,0,2,0">
                                                                         <Path Data="{StaticResource IconPlay}" Width="12" Height="12" Stretch="Uniform"
-                                                                              Fill="#14100B" Margin="1.5,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                              Fill="#FFFFFF" Margin="1.5,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                     </Border>
                                                                 </Grid>
                                                             </Border>
                                                             <ControlTemplate.Triggers>
                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="EdCard" Property="Background" Value="#211C18"/>
-                                                                    <Setter TargetName="EdCard" Property="BorderBrush" Value="#5C4524"/>
+                                                                    <Setter TargetName="EdCard" Property="Background" Value="#1C2233"/>
+                                                                    <Setter TargetName="EdCard" Property="BorderBrush" Value="#3E4F8A"/>
                                                                     <Setter TargetName="EdPlay" Property="Opacity" Value="1"/>
                                                                 </Trigger>
                                                             </ControlTemplate.Triggers>
@@ -1040,7 +1040,7 @@
 
                                 <StackPanel x:Name="HistoryEmptyState" HorizontalAlignment="Center"
                                             Margin="0,36,0,24" Visibility="Collapsed" IsHitTestVisible="False">
-                                    <Border Width="52" Height="52" CornerRadius="12" Background="#1A1715" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                    <Border Width="52" Height="52" CornerRadius="12" Background="#161B26" HorizontalAlignment="Center" Margin="0,0,0,12">
                                         <Path Data="{StaticResource IconMusicNote}" Width="22" Height="22" Stretch="Uniform"
                                               Fill="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
@@ -1055,8 +1055,8 @@
                     </ScrollViewer>
 
                     <!-- Right Hardware Studio Queue Rack -->
-                    <Border x:Name="RightPanelBorder" Grid.Column="1" Background="#141210"
-                            BorderBrush="#26221E" BorderThickness="1,0,0,0">
+                    <Border x:Name="RightPanelBorder" Grid.Column="1" Background="#121620"
+                            BorderBrush="#1E2434" BorderThickness="1,0,0,0">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -1066,8 +1066,8 @@
                             <StackPanel Grid.Row="0" Margin="14,14,14,10">
                                 <Grid Margin="0,0,0,10">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="{StaticResource BrandAccentBrush}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Hàng chờ phát" FontSize="14" FontWeight="Bold" Foreground="#FAF7F2"/>
+                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="{StaticResource StudioCyanBrush}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Hàng chờ phát" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC"/>
                                     </StackPanel>
                                     <Button x:Name="ClearQueueBtn" Content="Xóa hết" Style="{StaticResource GhostBtn}"
                                             HorizontalAlignment="Right" Padding="6,2" FontSize="11.5"
@@ -1075,15 +1075,15 @@
                                 </Grid>
 
                                 <!-- Up Next Summary Strip -->
-                                <Border Background="#1B1815" BorderBrush="#2C2722" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,8">
+                                <Border Background="#171C28" BorderBrush="#252E44" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,8">
                                     <TextBlock x:Name="NextUpPreviewText" Text="Chưa có bài kế tiếp trong hàng chờ"
                                                FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                                 </Border>
 
                                 <!-- Auto AI Recommend Toggle -->
-                                <Border Background="#1B1815" BorderBrush="#2C2722" BorderThickness="1" CornerRadius="8" Padding="10,7">
+                                <Border Background="#171C28" BorderBrush="#252E44" BorderThickness="1" CornerRadius="8" Padding="10,7">
                                     <Grid>
-                                        <TextBlock Text="Tự động gợi ý AI" FontSize="12" Foreground="#D6D3D1" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Tự động gợi ý AI" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center"/>
                                         <CheckBox x:Name="AutoRecommendCheckBox" IsChecked="False"
                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>
@@ -1126,7 +1126,7 @@
                                                                             Background="{StaticResource CoverPlaceholderGradient}" Margin="0,0,10,0">
                                                                         <Grid>
                                                                             <Path Data="{StaticResource IconMusicNote}" Width="13" Height="13" Stretch="Uniform"
-                                                                                  Fill="#63574B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                  Fill="#4F5C7E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                             <Image local:ArtworkLoader.SourceUrl="{Binding SafeThumbnailUrl}"
                                                                                    local:ArtworkLoader.DecodeWidth="96"
                                                                                    Width="40" Height="40" Stretch="UniformToFill">
@@ -1156,7 +1156,7 @@
                                             </Border>
                                             <DataTemplate.Triggers>
                                                 <Trigger SourceName="QueueRowBd" Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="QueueRowBd" Property="Background" Value="#211D19"/>
+                                                    <Setter TargetName="QueueRowBd" Property="Background" Value="#1B2132"/>
                                                     <Setter TargetName="RemoveQBtn" Property="Opacity" Value="1"/>
                                                 </Trigger>
                                             </DataTemplate.Triggers>
@@ -1166,7 +1166,7 @@
 
                                 <StackPanel x:Name="QueueEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center"
                                             Margin="16" IsHitTestVisible="False">
-                                    <Border Width="44" Height="44" CornerRadius="11" Background="#1D1A17" HorizontalAlignment="Center" Margin="0,0,0,10">
+                                    <Border Width="44" Height="44" CornerRadius="11" Background="#171C28" HorizontalAlignment="Center" Margin="0,0,0,10">
                                         <Path Data="{StaticResource IconQueue}" Width="18" Height="18" Stretch="Uniform"
                                               Fill="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
@@ -1189,7 +1189,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Left Library Gallery Column -->
-                    <Border Grid.Column="0" Background="#141210" BorderBrush="#26221E" BorderThickness="0,0,1,0">
+                    <Border Grid.Column="0" Background="#121620" BorderBrush="#1E2434" BorderThickness="0,0,1,0">
                         <Grid Margin="14,16,14,14">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -1198,14 +1198,14 @@
                             </Grid.RowDefinitions>
 
                             <Grid Grid.Row="0" Margin="0,0,0,12">
-                                <TextBlock Text="Bộ sưu tập" FontSize="18" FontWeight="Bold" Foreground="#FAF7F2" VerticalAlignment="Center"/>
+                                <TextBlock Text="Bộ sưu tập" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                 <Button Click="CreatePlaylistBtn_Click" Style="{StaticResource PrimaryBtn}"
                                         Padding="10,5" FontSize="11.5" HorizontalAlignment="Right"
                                         ToolTip="Tạo danh sách phát mới">
                                     <StackPanel Orientation="Horizontal">
                                         <Path Data="{StaticResource IconPlus}" Width="10" Height="10" Stretch="Uniform"
-                                              Fill="#14100B" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Tạo mới" Foreground="#14100B" FontWeight="Bold"/>
+                                              Fill="#FFFFFF" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Tạo mới" Foreground="#FFFFFF" FontWeight="SemiBold"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>
@@ -1247,7 +1247,7 @@
                         </Grid.RowDefinitions>
 
                         <Border x:Name="PlaylistHeroBg" Grid.Row="0" Background="{StaticResource PlaylistTealGradient}"
-                                BorderBrush="#332B23" BorderThickness="1" CornerRadius="14"
+                                BorderBrush="#26314A" BorderThickness="1" CornerRadius="14"
                                 Margin="22,18,22,14" Padding="20">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -1274,11 +1274,11 @@
 
                                 <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center">
                                     <TextBlock x:Name="PlaylistEyebrowText" Text="DANH SÁCH PHÁT" FontSize="10.5" FontWeight="Bold"
-                                               Foreground="{StaticResource BrandAccentHoverBrush}" Margin="0,0,0,4"/>
+                                               Foreground="{StaticResource StudioCyanBrush}" Margin="0,0,0,4"/>
                                     <TextBlock x:Name="SelectedPlaylistTitleText" Text="Bài hát đã thích" FontSize="28" FontWeight="Bold"
-                                               Foreground="#FAF7F2" TextTrimming="CharacterEllipsis"/>
+                                               Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock x:Name="SelectedPlaylistCountText" Text="0 bài hát" FontSize="12.5"
-                                               Foreground="#D6D3D1" Margin="0,4,0,14"/>
+                                               Foreground="#CBD5E1" Margin="0,4,0,14"/>
 
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="PlayAllPlaylistBtn" Click="PlayAllPlaylistBtn_Click" Cursor="Hand"
@@ -1289,8 +1289,8 @@
                                                             CornerRadius="9" Padding="16,8">
                                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                             <Path Data="{StaticResource IconPlay}" Width="12" Height="12" Stretch="Uniform"
-                                                                  Fill="#14100B" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                            <TextBlock Text="Phát tất cả" FontSize="12.5" FontWeight="Bold" Foreground="#14100B"/>
+                                                                  Fill="#FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Phát tất cả" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                                                         </StackPanel>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
@@ -1345,15 +1345,15 @@
 
             <!-- DRAG & DROP AUDIO OVERLAY -->
             <Border x:Name="DropFileOverlay" Grid.RowSpan="3" Panel.ZIndex="95"
-                    Background="#CC0B0A09" Visibility="Collapsed" IsHitTestVisible="False">
+                    Background="#CC080A10" Visibility="Collapsed" IsHitTestVisible="False">
                 <Border Width="420" Padding="28,24" CornerRadius="14"
-                        Background="#1A1715" BorderBrush="{StaticResource BrandAccentBrush}" BorderThickness="2"
+                        Background="#151A26" BorderBrush="{StaticResource StudioCyanBrush}" BorderThickness="2"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel HorizontalAlignment="Center">
                         <Path Data="{StaticResource IconFolderMusic}" Width="36" Height="36" Stretch="Uniform"
-                              Fill="{StaticResource BrandAccentHoverBrush}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                              Fill="{StaticResource StudioCyanBrush}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                         <TextBlock Text="Thả tệp âm thanh vào đây để phát ngay" FontSize="16" FontWeight="Bold"
-                                   Foreground="#FAF7F2" HorizontalAlignment="Center"/>
+                                   Foreground="#F8FAFC" HorizontalAlignment="Center"/>
                         <TextBlock Text="Hỗ trợ .mp3, .wav, .m4a, .mp4, .flac — có thể thả nhiều bài cùng lúc"
                                    FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                     </StackPanel>
@@ -1363,7 +1363,7 @@
             <!-- TOAST NOTIFICATION OVERLAY -->
             <Border x:Name="ToastNotification" Grid.RowSpan="3"
                     VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                    Margin="0,0,0,22" Background="#1E1A16"
+                    Margin="0,0,0,22" Background="#171C28"
                     BorderBrush="{StaticResource BrandAccentBrush}" BorderThickness="1"
                     CornerRadius="10" Padding="15,9" Visibility="Collapsed" Panel.ZIndex="100">
                 <Border.Effect>
@@ -1372,9 +1372,9 @@
                 <StackPanel Orientation="Horizontal">
                     <Path x:Name="ToastIconPath" Data="{StaticResource IconCheckCircle}"
                           Width="15" Height="15" Stretch="Uniform"
-                          Fill="{StaticResource BrandAccentHoverBrush}"
+                          Fill="{StaticResource StudioCyanBrush}"
                           Margin="0,0,9,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="ToastMessage" Text="" Foreground="#FAF7F2"
+                    <TextBlock x:Name="ToastMessage" Text="" Foreground="#F8FAFC"
                                FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" MaxWidth="520" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>

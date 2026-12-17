@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Closed="Window_Closed">
 
-    <Border Background="#151311" CornerRadius="16"
+    <Border Background="#131722" CornerRadius="16"
             BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="24" ShadowDepth="6" Opacity="0.65"/>
@@ -26,7 +26,7 @@
                 <!-- Vector Mail Badge -->
                 <Border Width="54" Height="54" CornerRadius="27"
                         Background="{StaticResource BrandAccentSubtleBrush}"
-                        BorderBrush="#4CF59E0B" BorderThickness="1"
+                        BorderBrush="#4C6366F1" BorderThickness="1"
                         HorizontalAlignment="Center" Margin="0,4,0,14">
                     <Path Data="{StaticResource IconMail}" Width="22" Height="22" Stretch="Uniform"
                           Fill="{StaticResource BrandAccentHoverBrush}"
