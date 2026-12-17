@@ -308,6 +308,17 @@ namespace soundapp
             }
         }
 
+        public static void RemoveStreamCache(string youtubeUrl)
+        {
+            if (string.IsNullOrWhiteSpace(youtubeUrl)) return;
+            try
+            {
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM StreamCache WHERE YoutubeUrl = @Url", new { Url = youtubeUrl });
+            }
+            catch { }
+        }
+
         // Hash mật khẩu đơn giản (production nên dùng BCrypt)
         private static string HashPassword(string password)
         {

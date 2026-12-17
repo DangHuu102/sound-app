@@ -1739,13 +1739,37 @@ namespace soundapp
                 string title = "";
                 string author = "";
                 string thumbUrl = "";
+                bool usedCachedStream = false;
+                YoutubeExplode.Videos.VideoId? resolvedVideoId = null;
+
+                async Task<string?> FetchFreshYoutubeStreamUrlAsync(YoutubeExplode.Videos.VideoId vid)
+                {
+                    var manifest = await _youtube.Videos.Streams.GetManifestAsync(vid, token);
+                    IStreamInfo? streamInfo = manifest.GetAudioOnlyStreams()
+                        .Where(s => s.Container.Name == "mp4" || s.Container.Name == "m4a")
+                        .OrderByDescending(s => s.Bitrate)
+                        .FirstOrDefault();
+
+                    if (streamInfo == null)
+                    {
+                        streamInfo = manifest.GetMuxedStreams()
+                            .Where(s => s.Container.Name == "mp4")
+                            .OrderByDescending(s => s.Bitrate)
+                            .FirstOrDefault();
+                    }
+
+                    token.ThrowIfCancellationRequested();
+                    return streamInfo?.Url;
+                }
 
                 if (isYouTubeSource)
                 {
                     streamUrl = DatabaseManager.GetValidStreamUrl(targetUrl) ?? "";
+                    usedCachedStream = !string.IsNullOrEmpty(streamUrl);
 
                     var video = await _youtube.Videos.GetAsync(targetUrl, token);
                     token.ThrowIfCancellationRequested();
+                    resolvedVideoId = video.Id;
                     title = video.Title;
                     author = video.Author.ChannelTitle;
                     thumbUrl = video.Thumbnails
@@ -1757,19 +1781,8 @@ namespace soundapp
 
                     if (string.IsNullOrEmpty(streamUrl))
                     {
-                        var manifest = await _youtube.Videos.Streams.GetManifestAsync(video.Id, token);
-                        var streamInfo = manifest.GetAudioOnlyStreams()
-                            .Where(s => s.Container.Name == "mp4" || s.Container.Name == "m4a")
-                            .GetWithHighestBitrate();
-
-                        if (streamInfo == null)
-                        {
-                            streamInfo = manifest.GetMuxedStreams()
-                                .Where(s => s.Container.Name == "mp4")
-                                .GetWithHighestBitrate();
-                        }
-
-                        if (streamInfo == null)
+                        streamUrl = await FetchFreshYoutubeStreamUrlAsync(video.Id) ?? "";
+                        if (string.IsNullOrEmpty(streamUrl))
                         {
                             Dispatcher.Invoke(() =>
                             {
@@ -1778,9 +1791,6 @@ namespace soundapp
                             });
                             return;
                         }
-
-                        token.ThrowIfCancellationRequested();
-                        streamUrl = streamInfo.Url;
                         DatabaseManager.SaveStreamUrl(targetUrl, streamUrl);
                     }
                 }
@@ -1808,6 +1818,8 @@ namespace soundapp
                 }
 
                 token.ThrowIfCancellationRequested();
+
+                bool started = false;
                 Dispatcher.Invoke(() =>
                 {
                     if (!IsCurrentPlayRequest(requestId, token)) return;
@@ -1832,7 +1844,33 @@ namespace soundapp
                         SetNowPlayingMetadata(title, resolvedArtist);
                     }
 
-                    if (!PlayAudioStream(streamUrl))
+                    // Nếu đang dùng URL từ StreamCache, ẩn thông báo lỗi để tự lấy link mới thử lại nếu bị 403/hết hạn
+                    started = PlayAudioStream(streamUrl, showError: !usedCachedStream);
+                });
+
+                // Tự động xóa cache cũ và lấy lại luồng mới nếu link cache YouTube bị thu hồi (403)
+                if (!started && usedCachedStream && isYouTubeSource && resolvedVideoId.HasValue && IsCurrentPlayRequest(requestId, token))
+                {
+                    DatabaseManager.RemoveStreamCache(targetUrl);
+                    string? freshUrl = await FetchFreshYoutubeStreamUrlAsync(resolvedVideoId.Value);
+                    if (!string.IsNullOrWhiteSpace(freshUrl) && IsCurrentPlayRequest(requestId, token))
+                    {
+                        streamUrl = freshUrl;
+                        DatabaseManager.SaveStreamUrl(targetUrl, streamUrl);
+                        Dispatcher.Invoke(() =>
+                        {
+                            if (!IsCurrentPlayRequest(requestId, token)) return;
+                            _soundFilePath = streamUrl;
+                            started = PlayAudioStream(streamUrl, showError: true);
+                        });
+                    }
+                }
+
+                Dispatcher.Invoke(() =>
+                {
+                    if (!IsCurrentPlayRequest(requestId, token)) return;
+
+                    if (!started)
                     {
                         _soundFilePath = null;
                         _currentThumbnailUrl = null;
@@ -1843,6 +1881,7 @@ namespace soundapp
                         return;
                     }
 
+                    string finalThumb = ArtworkLoader.NormalizeUrl(!string.IsNullOrWhiteSpace(preferredThumbUrl) ? preferredThumbUrl : thumbUrl) ?? "";
                     _currentThumbnailUrl = finalThumb;
                     _currentYoutubeUrl = isYouTubeSource ? targetUrl : null;
                     _currentSourceUrl = targetUrl;
@@ -2734,15 +2773,17 @@ namespace soundapp
                 {
                     var video = await _youtube.Videos.GetAsync(urlToDownload, token);
                     var manifest = await _youtube.Videos.Streams.GetManifestAsync(video.Id, token);
-                    var streamInfo = manifest.GetAudioOnlyStreams()
+                    IStreamInfo? streamInfo = manifest.GetAudioOnlyStreams()
                         .Where(s => s.Container.Name == "mp4" || s.Container.Name == "m4a")
-                        .GetWithHighestBitrate();
+                        .OrderByDescending(s => s.Bitrate)
+                        .FirstOrDefault();
 
                     if (streamInfo == null)
                     {
                         streamInfo = manifest.GetMuxedStreams()
                             .Where(s => s.Container.Name == "mp4")
-                            .GetWithHighestBitrate();
+                            .OrderByDescending(s => s.Bitrate)
+                            .FirstOrDefault();
                     }
 
                     if (streamInfo == null)

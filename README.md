@@ -53,7 +53,7 @@ Dự án xây dựng trên **.NET 10.0 (`net10.0-windows`) — WPF** hoàn toàn
 | Gói NuGet | Phiên bản | Vai trò |
 |---|---|---|
 | `NAudio` | `3.1.0` | Engine phát âm thanh (`WaveOut`, `MediaFoundationReader`, `VolumeSampleProvider`) và đồng bộ `CoreAudioApi` Windows |
-| `YoutubeExplode` | `6.6.2` | Tìm kiếm bài hát, lấy luồng âm thanh `.m4a`/`.mp4` và hỗ trợ tải xuống |
+| `YoutubeExplode` | `6.6.4` | Tìm kiếm bài hát, lấy luồng âm thanh `.m4a`/`.mp4` và hỗ trợ tải xuống |
 | `Microsoft.Data.Sqlite` | `10.0.12` | Cơ sở dữ liệu SQLite cục bộ (`soundapp.db`, chế độ WAL) |
 | `Dapper` | `2.1.79` | Micro-ORM ánh xạ dữ liệu tốc độ cao với SQLite |
 | `AdysTech.CredentialManager` | `3.1.0` | Lưu thông tin Gmail SMTP mã hóa DPAPI trong Windows Credential Manager |
