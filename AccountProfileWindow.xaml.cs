@@ -1,0 +1,162 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace soundapp
+{
+    public partial class AccountProfileWindow : Window
+    {
+        public bool ProfileUpdated { get; private set; }
+
+        public AccountProfileWindow()
+        {
+            InitializeComponent();
+
+            if (App.CurrentUser == null)
+            {
+                Loaded += (_, _) => Close();
+                return;
+            }
+
+            LoadProfileData();
+
+            MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.OriginalSource is DependencyObject dep)
+                {
+                    var cur = dep;
+                    while (cur != null)
+                    {
+                        if (cur is TextBox || cur is PasswordBox || cur is Button) return;
+                        cur = (cur is Visual || cur is System.Windows.Media.Media3D.Visual3D)
+                            ? VisualTreeHelper.GetParent(cur)
+                            : LogicalTreeHelper.GetParent(cur);
+                    }
+                }
+                if (e.ButtonState == MouseButtonState.Pressed)
+                    DragMove();
+            };
+        }
+
+        private void LoadProfileData()
+        {
+            if (App.CurrentUser == null) return;
+
+            // Làm mới thông tin mới nhất từ DB (phòng trường hợp Admin vừa cấp quyền mới)
+            var fresh = DatabaseManager.GetUserById(App.CurrentUser.Id);
+            if (fresh != null) App.CurrentUser = fresh;
+
+            var user = App.CurrentUser;
+            AvatarInitialText.Text = string.IsNullOrWhiteSpace(user.DisplayName)
+                ? "U"
+                : user.DisplayName.Trim().Substring(0, 1).ToUpperInvariant();
+            ProfileDisplayNameText.Text = user.DisplayName;
+            ProfileEmailText.Text = user.Email;
+            ProfileCreatedText.Text = $"Tham gia từ {user.CreatedAt:dd/MM/yyyy} • ID #{user.Id}";
+
+            RolePillText.Text = user.RoleDisplay;
+            RoleDescText.Text = user.RoleDescription;
+
+            if (user.IsAdmin)
+            {
+                RolePillBorder.Background = (Brush)Application.Current.FindResource("BrandAccentSubtleBrush");
+                RolePillText.Foreground = (Brush)Application.Current.FindResource("BrandAccentHoverBrush");
+            }
+            else if (user.IsManager)
+            {
+                RolePillBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E10B981"));
+                RolePillText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"));
+            }
+            else
+            {
+                RolePillBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#252D42"));
+                RolePillText.Foreground = (Brush)Application.Current.FindResource("TextSecondaryBrush");
+            }
+
+            var stats = DatabaseManager.GetUserPersonalStats(user.Id);
+            MyPlaylistsStatText.Text = stats.Playlists.ToString();
+            MyFavoritesStatText.Text = stats.Favorites.ToString();
+            MyHistoryStatText.Text = stats.HistoryCount.ToString();
+
+            var taste = DatabaseManager.BuildUserTasteProfile(user.Id);
+            TasteSummaryText.Text = taste.TopArtists.Count > 0
+                ? $"Gu nghe nổi bật: {string.Join(", ", taste.TopArtists.Take(4))}"
+                : "Gu nghe nổi bật: Hãy nghe và thả tim ♥ vài bài hát để AI ghi nhận gu của bạn.";
+
+            DisplayNameBox.Text = user.DisplayName;
+            UniversityBox.Text = user.University ?? "";
+            StudentIdBox.Text = user.StudentId ?? "";
+        }
+
+        private void SwitchTab_Click(object sender, RoutedEventArgs e)
+        {
+            bool showPwd = ReferenceEquals(sender, TabPasswordBtn);
+            TabInfoBtn.Tag = showPwd ? null : "active";
+            TabPasswordBtn.Tag = showPwd ? "active" : null;
+            InfoTabPanel.Visibility = showPwd ? Visibility.Collapsed : Visibility.Visible;
+            PasswordTabPanel.Visibility = showPwd ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void SaveProfile_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null) return;
+            var res = DatabaseManager.UpdateOwnProfile(
+                App.CurrentUser.Id,
+                DisplayNameBox.Text,
+                UniversityBox.Text,
+                StudentIdBox.Text);
+
+            ProfileFeedbackText.Text = res.Message;
+            ProfileFeedbackText.Foreground = (Brush)Application.Current.FindResource(res.Ok ? "SuccessBrush" : "DangerBrush");
+            ProfileFeedbackText.Visibility = Visibility.Visible;
+
+            if (res.Ok)
+            {
+                ProfileUpdated = true;
+                LoadProfileData();
+            }
+        }
+
+        private void SavePassword_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null) return;
+            string currentPwd = CurrentPwdBox.Password;
+            string newPwd = NewPwdBox.Password;
+            string confirmPwd = ConfirmPwdBox.Password;
+
+            if (newPwd != confirmPwd)
+            {
+                PwdFeedbackText.Text = "Mật khẩu nhập lại không khớp.";
+                PwdFeedbackText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
+                PwdFeedbackText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            var res = DatabaseManager.ChangeOwnPassword(App.CurrentUser.Id, currentPwd, newPwd);
+            PwdFeedbackText.Text = res.Message;
+            PwdFeedbackText.Foreground = (Brush)Application.Current.FindResource(res.Ok ? "SuccessBrush" : "DangerBrush");
+            PwdFeedbackText.Visibility = Visibility.Visible;
+
+            if (res.Ok)
+            {
+                CurrentPwdBox.Password = "";
+                NewPwdBox.Password = "";
+                ConfirmPwdBox.Password = "";
+            }
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                Close();
+            }
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    }
+}

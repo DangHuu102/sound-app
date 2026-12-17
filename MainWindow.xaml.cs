@@ -747,6 +747,19 @@ namespace soundapp
             LoadHistory();
         }
 
+        private void OpenProfile_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null)
+            {
+                ShowNotification("Hãy đăng nhập để xem hồ sơ tài khoản của bạn.", "info");
+                return;
+            }
+
+            var profileWin = new AccountProfileWindow { Owner = this };
+            profileWin.ShowDialog();
+            UpdateUserUI();
+        }
+
         private void AdminPanelBtn_Click(object sender, RoutedEventArgs e)
         {
             if (App.CurrentUser?.CanAccessManagement != true)

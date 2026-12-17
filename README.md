@@ -24,7 +24,8 @@
 | **Âm lượng & Hệ thống** | **Bộ trộn âm lượng kép (Dual Volume)** | Chỉnh độc lập **Âm lượng ứng dụng** ngay trên thanh phát (hoặc cuộn chuột ±5%) và đồng bộ **Âm lượng hệ thống Windows (Master Volume)** qua `CoreAudioApi` trong Audio Mixer. |
 | | **Khay hệ thống (System Tray)** | Ẩn khung nổi xuống khay hệ thống để tiếp tục phát nhạc dưới nền; nhấp đúp biểu tượng khay để mở lại cửa sổ chính. |
 | **Tài khoản & Bảo mật** | **Phân quyền 3 cấp (Admin / Manager / User)** | Tách biệt hoàn toàn **Playlist**, **Bài hát đã thích (`♥`)** và **Lịch sử nghe** theo từng tài khoản (`UserId`) trong SQLite. |
-| | **Admin (Toàn quyền hệ thống)** | Toàn quyền cấu hình Gmail SMTP gửi mã OTP (mã hóa DPAPI trong **Windows Credential Manager**), cấp/thu hồi quyền **Manager**, quản lý nội dung và xóa mọi tài khoản không phải Admin. |
+| | **Hồ sơ tài khoản cá nhân** | Mọi tài khoản đã đăng nhập (`Admin`, `Manager`, `User`) đều có thể bấm vào thẻ tên ở góc trên phải để xem thông tin cá nhân, vai trò, thống kê Playlist/Yêu thích/Lịch sử, gu nhạc AI, tự cập nhật hồ sơ và đổi mật khẩu. |
+| | **Admin (Toàn quyền hệ thống)** | Toàn quyền cấu hình Gmail SMTP gửi mã OTP (mã hóa DPAPI trong **Windows Credential Manager**), cấu hình AI Ollama, cấp/thay đổi vai trò **`User` / `Manager` / `Admin`** cho tài khoản khác và quản lý toàn bộ dữ liệu. |
 | | **Manager (Quản lý ứng dụng)** | Truy cập mục **Quản lý** để dọn bộ nhớ đệm phát nhạc (`StreamCache`), kiểm duyệt/xóa Playlist toàn ứng dụng và quản lý tài khoản người dùng phổ thông (không thể xem/sửa SMTP hay phân quyền). |
 | | **Xác thực Email OTP & Quên mật khẩu** | Người dùng phổ thông đăng ký tài khoản hoặc đặt lại mật khẩu qua mã OTP 6 số gửi từ Gmail của hệ thống. |
 
@@ -98,7 +99,8 @@ soundapp/
 ├── App.xaml / .cs                # Theme Dark Obsidian, ControlTemplates, Icons & Global State
 ├── MainWindow.xaml / .cs         # Giao diện chính, tìm kiếm, thư viện, NAudio & phím tắt
 ├── MiniPlayerWindow.xaml / .cs   # Khung Picture-in-Picture nổi khi thu nhỏ (Minimize)
-├── AdminPanelWindow.xaml / .cs   # Bảng quản trị hệ thống (cấu hình SMTP & quản lý User)
+├── AdminPanelWindow.xaml / .cs   # Bảng quản trị hệ thống (SMTP, AI Ollama, cấp quyền & quản lý)
+├── AccountProfileWindow.xaml/.cs # Hồ sơ cá nhân, thống kê gu nhạc & đổi mật khẩu cho mọi tài khoản
 ├── LoginWindow.xaml / .cs        # Đăng nhập, Ghi nhớ đăng nhập & Quên mật khẩu (OTP)
 ├── SignUpWindow.xaml / .cs       # Đăng ký tài khoản người dùng phổ thông (OTP)
 ├── VerifyOtpWindow.xaml / .cs    # Hộp thoại nhập mã OTP 6 số & đếm ngược gửi lại mã

@@ -508,7 +508,22 @@
                                 </Button.Template>
                             </Button>
 
-                            <Border Background="#161B26" BorderBrush="#273047" BorderThickness="1" CornerRadius="8" Padding="4,3,9,3" VerticalAlignment="Center">
+                            <Button Click="OpenProfile_Click" Cursor="Hand" VerticalAlignment="Center"
+                                    ToolTip="Xem thông tin tài khoản, quyền hạn &amp; đổi mật khẩu">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border x:Name="ProfBd" Background="#161B26" BorderBrush="#273047" BorderThickness="1"
+                                                CornerRadius="8" Padding="4,3,9,3">
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ProfBd" Property="Background" Value="#1E2638"/>
+                                                <Setter TargetName="ProfBd" Property="BorderBrush" Value="{StaticResource BrandAccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource BrandGradientBrush}" Margin="0,0,6,0">
                                         <TextBlock x:Name="UserAvatarInitial" Text="U" FontSize="11" FontWeight="Bold"
@@ -523,7 +538,7 @@
                                                    Foreground="{StaticResource BrandAccentHoverBrush}"/>
                                     </Border>
                                 </StackPanel>
-                            </Border>
+                            </Button>
 
                             <Button Click="Logout_Click" Style="{StaticResource IconBtn}" Width="28" Height="28"
                                     Margin="3,0,0,0" ToolTip="Đăng xuất tài khoản">

@@ -65,15 +65,22 @@ namespace soundapp
 
         public bool IsAdmin => string.Equals(Role, "Admin", StringComparison.OrdinalIgnoreCase);
         public bool IsManager => string.Equals(Role, "Manager", StringComparison.OrdinalIgnoreCase);
+        public bool IsSelf => App.CurrentUser != null && App.CurrentUser.Id == Id;
+        public bool IsSystemRootAdmin => string.Equals(Email, "admin@soundstudio.com", StringComparison.OrdinalIgnoreCase);
         public bool CanAccessManagement => IsAdmin || IsManager;
         public string RoleDisplay => IsAdmin ? "ADMIN" : (IsManager ? "MANAGER" : "USER");
+        public string RoleDescription => IsAdmin
+            ? "Toàn quyền hệ thống — Cấu hình SMTP, AI Ollama, cấp quyền & quản lý toàn bộ"
+            : (IsManager
+                ? "Quản lý ứng dụng — Kiểm duyệt Playlist, dọn bộ nhớ đệm & quản lý User"
+                : "Người dùng phổ thông — Nghe nhạc, Playlist, Yêu thích & AI DJ cá nhân");
         public bool CanDelete =>
-            (App.CurrentUser?.IsAdmin == true && !IsAdmin) ||
-            (App.CurrentUser?.IsManager == true && !IsAdmin && !IsManager);
-        public bool CanToggleManagerRole => App.CurrentUser?.IsAdmin == true && !IsAdmin;
-        public string ToggleRoleTooltip => IsManager
-            ? "Thu hồi quyền Manager (chuyển về User)"
-            : "Cấp quyền Manager (quản lý ứng dụng)";
+            (App.CurrentUser?.IsAdmin == true && !IsAdmin && !IsSelf && !IsSystemRootAdmin) ||
+            (App.CurrentUser?.IsManager == true && !IsAdmin && !IsManager && !IsSelf);
+        public bool CanChangeRole => App.CurrentUser?.IsAdmin == true && !IsSelf && !IsSystemRootAdmin;
+        public bool CanGrantAdmin => CanChangeRole && !IsAdmin;
+        public bool CanGrantManager => CanChangeRole && !IsManager;
+        public bool CanSetUser => CanChangeRole && (IsAdmin || IsManager);
     }
 
     public class ManagedPlaylistItem
@@ -336,23 +343,109 @@ namespace soundapp
 
         public static bool UpdateUserRole(int userId, string newRole)
         {
-            // Chỉ Admin mới có quyền cấp hoặc thu hồi vai trò Manager
+            // Chỉ Admin mới có quyền cấp/thay đổi vai trò (User / Manager / Admin)
             if (App.CurrentUser?.IsAdmin != true)
                 return false;
 
-            if (!string.Equals(newRole, "Manager", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(newRole, "User", StringComparison.OrdinalIgnoreCase))
+            // Không cho tự hạ quyền chính mình để tránh mất quyền Admin
+            if (App.CurrentUser.Id == userId)
                 return false;
 
-            string normalizedRole = string.Equals(newRole, "Manager", StringComparison.OrdinalIgnoreCase) ? "Manager" : "User";
+            string normalizedRole;
+            if (string.Equals(newRole, "Admin", StringComparison.OrdinalIgnoreCase))
+                normalizedRole = "Admin";
+            else if (string.Equals(newRole, "Manager", StringComparison.OrdinalIgnoreCase))
+                normalizedRole = "Manager";
+            else if (string.Equals(newRole, "User", StringComparison.OrdinalIgnoreCase))
+                normalizedRole = "User";
+            else
+                return false;
 
             using var connection = new SqliteConnection(GetConnectionString());
             var target = connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId });
-            if (target == null || target.IsAdmin)
+            if (target == null || target.IsSystemRootAdmin)
                 return false;
 
             int rows = connection.Execute("UPDATE Users SET Role = @Role WHERE Id = @Id", new { Role = normalizedRole, Id = userId });
             return rows > 0;
+        }
+
+        public static User? GetUserById(int userId)
+        {
+            using var connection = new SqliteConnection(GetConnectionString());
+            return connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId });
+        }
+
+        public static (int Playlists, int Favorites, int HistoryCount) GetUserPersonalStats(int userId)
+        {
+            using var connection = new SqliteConnection(GetConnectionString());
+            int playlists = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Playlists WHERE UserId = @Id", new { Id = userId });
+            int favorites = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Favorites WHERE UserId = @Id", new { Id = userId });
+            int history = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM PlayHistory WHERE UserId = @Id", new { Id = userId });
+            return (playlists, favorites, history);
+        }
+
+        public static (bool Ok, string Message) UpdateOwnProfile(int userId, string displayName, string university, string studentId)
+        {
+            if (App.CurrentUser == null || App.CurrentUser.Id != userId)
+                return (false, "Bạn chỉ có thể chỉnh sửa hồ sơ của chính tài khoản đang đăng nhập.");
+
+            string cleanName = (displayName ?? "").Trim();
+            string cleanUni = (university ?? "").Trim();
+            string cleanSid = (studentId ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(cleanName))
+                return (false, "Tên hiển thị không được để trống.");
+
+            if (!App.CurrentUser.CanAccessManagement &&
+                (cleanName.Equals("admin", StringComparison.OrdinalIgnoreCase) ||
+                 cleanName.Equals("administrator", StringComparison.OrdinalIgnoreCase) ||
+                 cleanName.Equals("manager", StringComparison.OrdinalIgnoreCase)))
+            {
+                return (false, "Tên hiển thị này thuộc nhóm quản trị/quản lý hệ thống.");
+            }
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            int duplicate = connection.QueryFirstOrDefault<int>(
+                "SELECT COUNT(1) FROM Users WHERE LOWER(DisplayName) = LOWER(@Name) AND Id <> @Id",
+                new { Name = cleanName, Id = userId });
+            if (duplicate > 0)
+                return (false, "Tên hiển thị này đã có người khác sử dụng.");
+
+            connection.Execute(
+                "UPDATE Users SET DisplayName = @Name, University = @Uni, StudentId = @Sid WHERE Id = @Id",
+                new { Name = cleanName, Uni = cleanUni, Sid = cleanSid, Id = userId });
+
+            var refreshed = GetUserById(userId);
+            if (refreshed != null) App.CurrentUser = refreshed;
+            return (true, "Đã cập nhật thông tin tài khoản thành công!");
+        }
+
+        public static (bool Ok, string Message) ChangeOwnPassword(int userId, string currentPassword, string newPassword)
+        {
+            if (App.CurrentUser == null || App.CurrentUser.Id != userId)
+                return (false, "Bạn chỉ có thể đổi mật khẩu của chính mình.");
+
+            if (string.IsNullOrWhiteSpace(currentPassword))
+                return (false, "Vui lòng nhập mật khẩu hiện tại.");
+
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+                return (false, "Mật khẩu mới phải có ít nhất 6 ký tự.");
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            var user = connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId });
+            if (user == null)
+                return (false, "Không tìm thấy tài khoản.");
+
+            if (!string.Equals(user.PasswordHash, HashPassword(currentPassword), StringComparison.OrdinalIgnoreCase))
+                return (false, "Mật khẩu hiện tại không chính xác.");
+
+            connection.Execute("UPDATE Users SET PasswordHash = @Hash WHERE Id = @Id",
+                new { Hash = HashPassword(newPassword), Id = userId });
+
+            var refreshed = GetUserById(userId);
+            if (refreshed != null) App.CurrentUser = refreshed;
+            return (true, "Đã đổi mật khẩu thành công!");
         }
 
         public static bool DeleteUserAccount(int userId)

@@ -1,0 +1,157 @@
+<Window x:Class="soundapp.AccountProfileWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sound Studio — Hồ sơ tài khoản"
+        Icon="pack://application:,,,/Assets/app_logo.png"
+        Width="540" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="#131722" CornerRadius="16"
+            BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="6" Opacity="0.72"/>
+        </Border.Effect>
+
+        <Grid Margin="26,22,26,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header: Avatar + Name + Role Pill + Close -->
+            <Grid Grid.Row="0" Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="14" Background="{StaticResource BrandGradientBrush}" Margin="0,0,14,0">
+                        <TextBlock x:Name="AvatarInitialText" Text="U" FontSize="20" FontWeight="Bold"
+                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ProfileDisplayNameText" Text="Người dùng" FontSize="17" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" MaxWidth="280" TextTrimming="CharacterEllipsis"/>
+                            <Border x:Name="RolePillBorder" Background="{StaticResource BrandAccentSubtleBrush}" CornerRadius="6"
+                                    Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="RolePillText" Text="USER" FontSize="10" FontWeight="Bold"
+                                           Foreground="{StaticResource BrandAccentHoverBrush}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="ProfileEmailText" Text="email@example.com" FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="ProfileCreatedText" Text="" FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <Button Click="Close_Click" Style="{StaticResource WindowCloseBtn}"
+                        Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Đóng (Esc)">
+                    <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+            </Grid>
+
+            <!-- Role Permission Summary + Personal Stats Strip -->
+            <StackPanel Grid.Row="1" Margin="0,0,0,16">
+                <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock x:Name="RoleDescText" Text="" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TasteSummaryText" Text="" FontSize="11.5"
+                                   Foreground="{StaticResource StudioCyanBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <UniformGrid Columns="3">
+                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,6,0">
+                        <StackPanel>
+                            <TextBlock Text="Playlist của tôi" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyPlaylistsStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="3,0">
+                        <StackPanel>
+                            <TextBlock Text="Bài hát đã thích" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyFavoritesStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource StudioCoralBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="6,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Lịch sử đã nghe" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyHistoryStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource StudioCyanBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </StackPanel>
+
+            <!-- Profile Sub-Tabs -->
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,14">
+                <Button x:Name="TabInfoBtn" Content="Thông tin cá nhân" Style="{StaticResource FilterChipBtn}"
+                        Tag="active" Click="SwitchTab_Click" Margin="0,0,8,0"/>
+                <Button x:Name="TabPasswordBtn" Content="Đổi mật khẩu" Style="{StaticResource FilterChipBtn}"
+                        Click="SwitchTab_Click"/>
+            </StackPanel>
+
+            <!-- TAB 1: EDIT OWN PROFILE INFO -->
+            <StackPanel x:Name="InfoTabPanel" Grid.Row="3">
+                <TextBlock Text="Tên hiển thị" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                <TextBox x:Name="DisplayNameBox" Style="{StaticResource ModernTextBox}"
+                         Tag="Nhập tên hiển thị của bạn" Margin="0,0,0,10"/>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="170"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Trường Đại học / Đơn vị" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                        <TextBox x:Name="UniversityBox" Style="{StaticResource ModernTextBox}" Tag="Chưa cập nhật"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Mã sinh viên / ID" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                        <TextBox x:Name="StudentIdBox" Style="{StaticResource ModernTextBox}" Tag="Chưa cập nhật"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="ProfileFeedbackText" FontSize="12" TextWrapping="Wrap"
+                           Visibility="Collapsed" Margin="0,2,0,10"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button Content="Lưu thay đổi" Click="SaveProfile_Click" Style="{StaticResource PrimaryBtn}" Margin="0,0,10,0"/>
+                    <Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryBtn}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- TAB 2: CHANGE OWN PASSWORD -->
+            <StackPanel x:Name="PasswordTabPanel" Grid.Row="3" Visibility="Collapsed">
+                <TextBlock Text="Mật khẩu hiện tại" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                <PasswordBox x:Name="CurrentPwdBox" Style="{StaticResource ModernPasswordBox}"
+                             Padding="14,0" Margin="0,0,0,10"/>
+
+                <TextBlock Text="Mật khẩu mới (tối thiểu 6 ký tự)" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                <PasswordBox x:Name="NewPwdBox" Style="{StaticResource ModernPasswordBox}"
+                             Padding="14,0" Margin="0,0,0,10"/>
+
+                <TextBlock Text="Nhập lại mật khẩu mới" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                <PasswordBox x:Name="ConfirmPwdBox" Style="{StaticResource ModernPasswordBox}"
+                             Padding="14,0" Margin="0,0,0,10"/>
+
+                <TextBlock x:Name="PwdFeedbackText" FontSize="12" TextWrapping="Wrap"
+                           Visibility="Collapsed" Margin="0,2,0,10"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button Content="Cập nhật mật khẩu" Click="SavePassword_Click" Style="{StaticResource PrimaryBtn}" Margin="0,0,10,0"/>
+                    <Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryBtn}"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

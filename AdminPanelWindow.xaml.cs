@@ -304,21 +304,17 @@ namespace soundapp
             }
         }
 
-        private void ToggleManagerRole_Click(object sender, RoutedEventArgs e)
+        private void GrantRole_Click(object sender, RoutedEventArgs e)
         {
             if (!_isAdmin) return;
 
-            if ((sender as FrameworkElement)?.DataContext is User user && user.CanToggleManagerRole)
+            if (sender is FrameworkElement fe && fe.DataContext is User user && fe.Tag is string targetRole && user.CanChangeRole)
             {
-                string nextRole = user.IsManager ? "User" : "Manager";
-                if (DatabaseManager.UpdateUserRole(user.Id, nextRole))
+                if (DatabaseManager.UpdateUserRole(user.Id, targetRole))
                 {
                     LoadAdminData();
-                    ShowUsersFeedback(
-                        nextRole == "Manager"
-                            ? $"Đã cấp quyền MANAGER (quản lý ứng dụng) cho '{user.Email}'."
-                            : $"Đã thu hồi quyền Manager — chuyển '{user.Email}' về tài khoản USER.",
-                        isError: false);
+                    string label = targetRole.ToUpperInvariant();
+                    ShowUsersFeedback($"Đã cấp quyền {label} cho tài khoản '{user.Email}'.", isError: false);
                 }
             }
         }

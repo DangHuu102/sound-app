@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Sound Studio — Trung tâm Quản trị &amp; Quản lý"
         Icon="pack://application:,,,/Assets/app_logo.png"
-        Width="740" Height="590"
+        Width="790" Height="600"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         PreviewKeyDown="Window_PreviewKeyDown">
@@ -299,20 +299,20 @@
                 <TextBlock x:Name="UsersFeedbackText" Grid.Row="0" FontSize="12" TextWrapping="Wrap"
                            Visibility="Collapsed" Margin="0,0,0,8"/>
 
-                <Border Grid.Row="1" BorderBrush="#262630" BorderThickness="0,0,0,1" Padding="10,0,10,8" Margin="0,0,0,6">
+                <Border Grid.Row="1" BorderBrush="#263047" BorderThickness="0,0,0,1" Padding="10,0,10,8" Margin="0,0,0,6">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="118"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="110"/>
-                            <ColumnDefinition Width="82"/>
+                            <ColumnDefinition Width="105"/>
                             <ColumnDefinition Width="74"/>
+                            <ColumnDefinition Width="178"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Tên hiển thị" FontSize="11.5" Foreground="#A1A1AA"/>
-                        <TextBlock Grid.Column="1" Text="Email" FontSize="11.5" Foreground="#A1A1AA"/>
-                        <TextBlock Grid.Column="2" Text="Trường / MSSV" FontSize="11.5" Foreground="#A1A1AA"/>
-                        <TextBlock Grid.Column="3" Text="Vai trò" FontSize="11.5" Foreground="#A1A1AA" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="4" Text="Thao tác" FontSize="11.5" Foreground="#A1A1AA" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="0" Text="Tên hiển thị" FontSize="11.5" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="1" Text="Email" FontSize="11.5" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="2" Text="Trường / MSSV" FontSize="11.5" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="3" Text="Vai trò" FontSize="11.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="Cấp quyền / Xóa" FontSize="11.5" Foreground="#94A3B8" HorizontalAlignment="Right"/>
                     </Grid>
                 </Border>
 
@@ -329,39 +329,86 @@
                             <Border x:Name="UserRowBd" Background="Transparent" CornerRadius="6" Padding="10,8" Margin="0,1">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="118"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="110"/>
-                                        <ColumnDefinition Width="82"/>
+                                        <ColumnDefinition Width="105"/>
                                         <ColumnDefinition Width="74"/>
+                                        <ColumnDefinition Width="178"/>
                                     </Grid.ColumnDefinitions>
 
                                     <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="#FAFAFA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Email}" FontSize="12" Foreground="#A1A1AA"
+                                               Foreground="#F8FAFC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Email}" FontSize="12" Foreground="#94A3B8"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding University}" FontSize="11.5" Foreground="#D4D4D8" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding StudentId}" FontSize="10.5" Foreground="#71717A" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding University}" FontSize="11.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding StudentId}" FontSize="10.5" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-                                    <Border x:Name="RolePill" Grid.Column="3" Background="#23232C" CornerRadius="6"
-                                            Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock x:Name="RoleTxt" Text="{Binding RoleDisplay}" FontSize="10" FontWeight="Bold" Foreground="#A1A1AA"/>
+                                    <Border x:Name="RolePill" Grid.Column="3" Background="#232A3D" CornerRadius="6"
+                                            Padding="7,3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock x:Name="RoleTxt" Text="{Binding RoleDisplay}" FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8"/>
                                     </Border>
                                     <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <!-- Chỉ Admin nhìn thấy nút nâng/hạ quyền Manager -->
-                                        <Button Click="ToggleManagerRole_Click" Style="{StaticResource IconBtn}"
-                                                Width="28" Height="28" Margin="0,0,4,0"
-                                                Visibility="{Binding CanToggleManagerRole, Converter={StaticResource BoolToVis}}"
-                                                ToolTip="{Binding ToggleRoleTooltip}">
-                                            <Path x:Name="RoleToggleIcon" Data="{StaticResource IconShield}" Width="12" Height="12"
-                                                  Stretch="Uniform" Fill="#34D399"/>
+                                        <!-- Chỉ Admin nhìn thấy các nút cấp quyền User / Manager / Admin -->
+                                        <Button Content="User" Tag="User" Click="GrantRole_Click" Cursor="Hand"
+                                                Height="24" Margin="0,0,4,0"
+                                                Visibility="{Binding CanSetUser, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Chuyển tài khoản này về quyền User phổ thông">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <Border x:Name="Rb" Background="#22293C" BorderBrush="#35405E" BorderThickness="1" CornerRadius="5" Padding="6,0">
+                                                        <TextBlock Text="User" FontSize="10" FontWeight="SemiBold" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Rb" Property="Background" Value="#2D3650"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
                                         </Button>
+
+                                        <Button Content="Manager" Tag="Manager" Click="GrantRole_Click" Cursor="Hand"
+                                                Height="24" Margin="0,0,4,0"
+                                                Visibility="{Binding CanGrantManager, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Cấp quyền Manager (quản lý ứng dụng)">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <Border x:Name="Rb" Background="#1E10B981" BorderBrush="#4434D399" BorderThickness="1" CornerRadius="5" Padding="6,0">
+                                                        <TextBlock Text="Manager" FontSize="10" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Rb" Property="Background" Value="#3510B981"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+
+                                        <Button Content="Admin" Tag="Admin" Click="GrantRole_Click" Cursor="Hand"
+                                                Height="24" Margin="0,0,4,0"
+                                                Visibility="{Binding CanGrantAdmin, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Cấp toàn quyền Admin cho tài khoản này">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <Border x:Name="Rb" Background="{StaticResource BrandAccentSubtleBrush}" BorderBrush="#556366F1" BorderThickness="1" CornerRadius="5" Padding="6,0">
+                                                        <TextBlock Text="Admin" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource BrandAccentHoverBrush}" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Rb" Property="Background" Value="#446366F1"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+
                                         <Button Click="DeleteUser_Click" Style="{StaticResource IconBtn}"
-                                                Width="28" Height="28"
+                                                Width="26" Height="26"
                                                 Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}"
                                                 ToolTip="Xóa tài khoản này">
-                                            <Path Data="{StaticResource IconTrash}" Width="12" Height="12" Stretch="Uniform" Fill="#EF4444"/>
+                                            <Path Data="{StaticResource IconTrash}" Width="12" Height="12" Stretch="Uniform" Fill="#F43F5E"/>
                                         </Button>
                                     </StackPanel>
                                 </Grid>
@@ -374,10 +421,9 @@
                                 <DataTrigger Binding="{Binding IsManager}" Value="True">
                                     <Setter TargetName="RolePill" Property="Background" Value="#1E10B981"/>
                                     <Setter TargetName="RoleTxt" Property="Foreground" Value="#34D399"/>
-                                    <Setter TargetName="RoleToggleIcon" Property="Fill" Value="#F59E0B"/>
                                 </DataTrigger>
                                 <Trigger SourceName="UserRowBd" Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="UserRowBd" Property="Background" Value="#1B1B22"/>
+                                    <Setter TargetName="UserRowBd" Property="Background" Value="#1A2030"/>
                                 </Trigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
