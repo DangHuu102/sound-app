@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -7,12 +8,29 @@ namespace soundapp
 {
     public partial class CreatePlaylistDialog : Window
     {
+        private readonly string? _originalName;
         public string PlaylistName { get; private set; } = "";
 
-        public CreatePlaylistDialog()
+        public CreatePlaylistDialog(string? existingName = null)
         {
             InitializeComponent();
-            Loaded += (_, _) => NameBox.Focus();
+            _originalName = existingName?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(_originalName))
+            {
+                Title = "Đổi tên danh sách phát";
+                DialogTitleText.Text = "Đổi tên danh sách phát";
+                DialogSubtitleText.Text = "Cập nhật tên gọi mới cho bộ sưu tập của bạn";
+                ConfirmBtn.Content = "Lưu tên mới";
+                NameBox.Text = _originalName;
+            }
+
+            Loaded += (_, _) =>
+            {
+                NameBox.Focus();
+                if (!string.IsNullOrEmpty(NameBox.Text))
+                    NameBox.SelectAll();
+            };
 
             MouseLeftButtonDown += (s, e) =>
             {
@@ -49,7 +67,10 @@ namespace soundapp
                 return;
             }
 
-            if (DatabaseManager.PlaylistExists(trimmed))
+            bool isSameAsOriginal = !string.IsNullOrWhiteSpace(_originalName) &&
+                                    string.Equals(trimmed, _originalName, StringComparison.OrdinalIgnoreCase);
+
+            if (!isSameAsOriginal && DatabaseManager.PlaylistExists(trimmed))
             {
                 ErrorText.Text = $"Playlist '{trimmed}' đã tồn tại. Hãy chọn một tên khác.";
                 ErrorText.Visibility = Visibility.Visible;

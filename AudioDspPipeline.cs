@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using NAudio.Dsp;
+using NAudio.Wave;
+
+namespace soundapp
+{
+    public sealed class EqPreset
+    {
+        public string Key { get; init; } = "flat";
+        public string Name { get; init; } = "Chuẩn (Flat)";
+        public string Description { get; init; } = "Âm thanh trung thực nguyên bản";
+        public float[] GainsDb { get; init; } = new float[10];
+    }
+
+    /// <summary>
+    /// Chuỗi xử lý tín hiệu số (DSP) thời gian thực cho Sound Studio 3.0:
+    /// 1) 10-band Biquad Peaking Equalizer (32Hz -> 16kHz)
+    /// 2) Soft-Clip Peak Limiter bảo vệ méo tiếng khi tăng gain
+    /// 3) Điều chỉnh âm lượng độc lập + hệ số làm mờ (Sleep Timer fade-out)
+    /// 4) Bộ phân tích phổ FFT 1024 điểm (cửa sổ Hann) xuất 20 dải tần thực + đo mức đỉnh Stereo VU.
+    /// </summary>
+    public sealed class AudioDspPipeline : ISampleProvider
+    {
+        public static readonly float[] BandFrequencies =
+        {
+            32f, 64f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
+        };
+
+        public static readonly string[] BandLabels =
+        {
+            "32", "64", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"
+        };
+
+        public static readonly IReadOnlyList<EqPreset> Presets = new[]
+        {
+            new EqPreset { Key = "flat",       Name = "Chuẩn (Flat)",    Description = "Âm thanh trung thực nguyên bản",    GainsDb = new float[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } },
+            new EqPreset { Key = "studio",     Name = "Vocal Studio",    Description = "Giọng hát sáng rõ, tách lớp nhạc cụ", GainsDb = new float[] { -1, 0, 1, 2, 3, 3.5f, 3, 1.5f, 0.5f, 0 } },
+            new EqPreset { Key = "bass",       Name = "Bass Sâu",        Description = "Tăng lực sub-bass & mid-bass chắc gọn", GainsDb = new float[] { 5.5f, 5, 3.5f, 1.5f, 0, -0.5f, 0, 1, 1.5f, 1 } },
+            new EqPreset { Key = "edm",        Name = "EDM / Gaming",    Description = "Bùng nổ nhịp trống & dải cao sắc nét", GainsDb = new float[] { 4.5f, 4, 2, 0, -1, 0.5f, 2.5f, 3.5f, 4, 3 } },
+            new EqPreset { Key = "acoustic",   Name = "Acoustic",        Description = "Ấm áp, tự nhiên cho guitar & piano", GainsDb = new float[] { 1, 1.5f, 2, 1.5f, 1, 1.5f, 2.5f, 3, 2, 1 } },
+            new EqPreset { Key = "latenight",  Name = "Đêm Khuya",       Description = "Êm dịu dễ ngủ, giảm chói tai",       GainsDb = new float[] { 2.5f, 2, 1, 0.5f, 0, -0.5f, -1.5f, -2.5f, -3, -3.5f } },
+            new EqPreset { Key = "pop",        Name = "Pop Sống Động",   Description = "Cân bằng sôi nổi cho Pop & K-Pop",   GainsDb = new float[] { 1.5f, 2.5f, 1.5f, 0, 1, 2, 2.5f, 2, 1.5f, 1 } },
+            new EqPreset { Key = "clarity",    Name = "Sắc Nét (Hi-Fi)", Description = "Mở rộng không gian và chi tiết treble", GainsDb = new float[] { 0.5f, 1, 0.5f, -0.5f, 0, 1, 2.5f, 4, 4.5f, 4 } }
+        };
+
+        private const int FftLength = 1024;
+        private const int FftLog2 = 10;
+        private const int SpectrumBarCount = 20;
+
+        private readonly ISampleProvider _source;
+        private readonly int _channels;
+        private readonly int _sampleRate;
+        private readonly object _eqLock = new();
+        private readonly object _fftLock = new();
+
+        private readonly float[] _bandGains = new float[10];
+        private readonly BiQuadFilter[,] _filters; // [channel, band]
+        private bool _eqEnabled = true;
+
+        private readonly float[] _fftRing = new float[FftLength];
+        private int _fftWritePos = 0;
+        private readonly float[] _hannWindow = new float[FftLength];
+        private readonly Complex[] _fftBuffer = new Complex[FftLength];
+        private readonly float[] _latestSpectrum = new float[SpectrumBarCount];
+        private readonly int[] _binEdges = new int[SpectrumBarCount + 1];
+
+        private volatile float _volume = 1.0f;
+        private volatile float _fadeMultiplier = 1.0f;
+        private volatile float _peakLeft = 0f;
+        private volatile float _peakRight = 0f;
+        private volatile bool _limiterActive = false;
+
+        public WaveFormat WaveFormat => _source.WaveFormat;
+
+        public float Volume
+        {
+            get => _volume;
+            set => _volume = Math.Clamp(value, 0f, 1.5f);
+        }
+
+        public float FadeMultiplier
+        {
+            get => _fadeMultiplier;
+            set => _fadeMultiplier = Math.Clamp(value, 0f, 1f);
+        }
+
+        public bool EqEnabled
+        {
+            get => _eqEnabled;
+            set => _eqEnabled = value;
+        }
+
+        public bool LimiterEngaged => _limiterActive;
+
+        public AudioDspPipeline(ISampleProvider source, float[]? initialGainsDb = null, bool eqEnabled = true, float initialVolume = 1.0f)
+        {
+            _source = source;
+            _channels = Math.Max(1, source.WaveFormat.Channels);
+            _sampleRate = Math.Max(8000, source.WaveFormat.SampleRate);
+            _eqEnabled = eqEnabled;
+            _volume = Math.Clamp(initialVolume, 0f, 1.5f);
+
+            _filters = new BiQuadFilter[_channels, 10];
+            if (initialGainsDb != null && initialGainsDb.Length == 10)
+                Array.Copy(initialGainsDb, _bandGains, 10);
+
+            RebuildAllFilters();
+            BuildHannWindowAndBins();
+        }
+
+        private void BuildHannWindowAndBins()
+        {
+            for (int i = 0; i < FftLength; i++)
+                _hannWindow[i] = 0.5f * (1f - MathF.Cos(2f * MathF.PI * i / (FftLength - 1)));
+
+            // Chia 20 cột theo thang logarit từ ~45Hz đến ~15kHz
+            int maxBin = FftLength / 2 - 1;
+            float minFreq = 45f;
+            float maxFreq = Math.Min(15500f, _sampleRate * 0.46f);
+            float ratio = MathF.Pow(maxFreq / minFreq, 1f / SpectrumBarCount);
+
+            for (int b = 0; b <= SpectrumBarCount; b++)
+            {
+                float freq = minFreq * MathF.Pow(ratio, b);
+                int bin = (int)MathF.Round(freq * FftLength / _sampleRate);
+                _binEdges[b] = Math.Clamp(bin, 1, maxBin);
+                if (b > 0 && _binEdges[b] <= _binEdges[b - 1])
+                    _binEdges[b] = Math.Min(maxBin, _binEdges[b - 1] + 1);
+            }
+        }
+
+        public void SetBandGain(int bandIndex, float gainDb)
+        {
+            if (bandIndex < 0 || bandIndex >= 10) return;
+            float clamped = Math.Clamp(gainDb, -12f, 12f);
+            lock (_eqLock)
+            {
+                _bandGains[bandIndex] = clamped;
+                float freq = Math.Min(BandFrequencies[bandIndex], _sampleRate * 0.45f);
+                for (int ch = 0; ch < _channels; ch++)
+                    _filters[ch, bandIndex] = BiQuadFilter.PeakingEQ(_sampleRate, freq, 1.15f, clamped);
+            }
+        }
+
+        public void SetAllBandGains(float[] gainsDb)
+        {
+            if (gainsDb == null || gainsDb.Length != 10) return;
+            lock (_eqLock)
+            {
+                for (int i = 0; i < 10; i++)
+                    _bandGains[i] = Math.Clamp(gainsDb[i], -12f, 12f);
+                RebuildAllFiltersLocked();
+            }
+        }
+
+        private void RebuildAllFilters()
+        {
+            lock (_eqLock) RebuildAllFiltersLocked();
+        }
+
+        private void RebuildAllFiltersLocked()
+        {
+            for (int b = 0; b < 10; b++)
+            {
+                float freq = Math.Min(BandFrequencies[b], _sampleRate * 0.45f);
+                float gain = _bandGains[b];
+                for (int ch = 0; ch < _channels; ch++)
+                    _filters[ch, b] = BiQuadFilter.PeakingEQ(_sampleRate, freq, 1.15f, gain);
+            }
+        }
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            return Read(buffer.AsSpan(offset, count));
+        }
+
+        public int Read(Span<float> buffer)
+        {
+            int samplesRead = _source.Read(buffer);
+            if (samplesRead <= 0)
+            {
+                _peakLeft = 0f;
+                _peakRight = 0f;
+                return samplesRead;
+            }
+
+            float gain = _volume * _fadeMultiplier;
+            bool applyEq = _eqEnabled;
+            bool hasNonZeroEq = false;
+
+            if (applyEq)
+            {
+                for (int b = 0; b < 10; b++)
+                {
+                    if (MathF.Abs(_bandGains[b]) > 0.05f)
+                    {
+                        hasNonZeroEq = true;
+                        break;
+                    }
+                }
+            }
+
+            float maxL = 0f;
+            float maxR = 0f;
+            bool clipped = false;
+
+            if (applyEq && hasNonZeroEq)
+            {
+                lock (_eqLock)
+                {
+                    for (int n = 0; n < samplesRead; n++)
+                    {
+                        int ch = n % _channels;
+                        float s = buffer[n];
+                        for (int b = 0; b < 10; b++)
+                        {
+                            if (MathF.Abs(_bandGains[b]) > 0.05f)
+                                s = _filters[ch, b].Transform(s);
+                        }
+
+                        s *= gain;
+                        // Soft-Clip Peak Limiter (bảo vệ ngưỡng > 0.92 tránh vỡ tiếng kỹ thuật số)
+                        if (MathF.Abs(s) > 0.92f)
+                        {
+                            s = 0.92f * MathF.Tanh(s / 0.92f);
+                            clipped = true;
+                        }
+                        buffer[n] = s;
+                    }
+                }
+            }
+            else
+            {
+                for (int n = 0; n < samplesRead; n++)
+                {
+                    float s = buffer[n] * gain;
+                    if (MathF.Abs(s) > 0.95f)
+                    {
+                        s = 0.95f * MathF.Tanh(s / 0.95f);
+                        clipped = true;
+                    }
+                    buffer[n] = s;
+                }
+            }
+
+            _limiterActive = clipped;
+
+            // Ghi mẫu mono vào ring-buffer FFT & đo mức đỉnh Stereo VU
+            int frameStep = _channels;
+            lock (_fftLock)
+            {
+                for (int i = 0; i + frameStep - 1 < samplesRead; i += frameStep)
+                {
+                    float left = buffer[i];
+                    float right = _channels > 1 ? buffer[i + 1] : left;
+                    float absL = MathF.Abs(left);
+                    float absR = MathF.Abs(right);
+                    if (absL > maxL) maxL = absL;
+                    if (absR > maxR) maxR = absR;
+
+                    float mono = 0.5f * (left + right);
+                    _fftRing[_fftWritePos] = mono;
+                    _fftWritePos = (_fftWritePos + 1) & (FftLength - 1);
+                }
+            }
+
+            _peakLeft = Math.Clamp(maxL, 0f, 1f);
+            _peakRight = Math.Clamp(maxR, 0f, 1f);
+
+            return samplesRead;
+        }
+
+        /// <summary>
+        /// Tính nhanh phổ FFT 20 dải tần (0.0 -> 1.0) & mức VU hiện tại cho UI render mượt ở 30fps.
+        /// </summary>
+        public void CaptureSpectrumAndLevels(float[] targetBars, out float leftLevel, out float rightLevel)
+        {
+            leftLevel = _peakLeft;
+            rightLevel = _peakRight;
+
+            lock (_fftLock)
+            {
+                int readIdx = _fftWritePos;
+                for (int i = 0; i < FftLength; i++)
+                {
+                    float sample = _fftRing[(readIdx + i) & (FftLength - 1)] * _hannWindow[i];
+                    _fftBuffer[i].X = sample;
+                    _fftBuffer[i].Y = 0f;
+                }
+            }
+
+            FastFourierTransform.FFT(true, FftLog2, _fftBuffer);
+
+            int bars = Math.Min(targetBars.Length, SpectrumBarCount);
+            for (int b = 0; b < bars; b++)
+            {
+                int startBin = _binEdges[b];
+                int endBin = Math.Max(startBin + 1, _binEdges[b + 1]);
+                float sumMag = 0f;
+                int count = 0;
+
+                for (int k = startBin; k < endBin && k < FftLength / 2; k++)
+                {
+                    float re = _fftBuffer[k].X;
+                    float im = _fftBuffer[k].Y;
+                    sumMag += MathF.Sqrt(re * re + im * im);
+                    count++;
+                }
+
+                float avgMag = count > 0 ? sumMag / count : 0f;
+                // Quy đổi sang dB với đường cong thân thiện mắt nhìn & bù nhẹ dải cao
+                float tilt = 1f + (b / (float)SpectrumBarCount) * 1.45f;
+                float db = 20f * MathF.Log10(avgMag * tilt + 1e-6f);
+                float normalized = Math.Clamp((db + 58f) / 48f, 0f, 1f);
+
+                // Attack nhanh, decay mượt
+                float prev = _latestSpectrum[b];
+                float smoothed = normalized > prev
+                    ? prev * 0.28f + normalized * 0.72f
+                    : prev * 0.78f + normalized * 0.22f;
+
+                _latestSpectrum[b] = smoothed;
+                targetBars[b] = smoothed;
+            }
+        }
+    }
+}

@@ -24,11 +24,11 @@
                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Tạo danh sách phát mới"
+                        <TextBlock x:Name="DialogTitleText" Text="Tạo danh sách phát mới"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    FontFamily="Segoe UI Variable Display, Segoe UI"
                                    FontSize="16" FontWeight="Bold"/>
-                        <TextBlock Text="Lưu trữ những bài hát yêu thích theo chủ đề riêng"
+                        <TextBlock x:Name="DialogSubtitleText" Text="Lưu trữ những bài hát yêu thích theo chủ đề riêng"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    FontFamily="Segoe UI Variable Display, Segoe UI"
                                    FontSize="11.5"/>
@@ -60,7 +60,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                 <Button Content="Hủy" Click="Cancel_Click" IsCancel="True"
                         Style="{StaticResource SecondaryBtn}" Padding="16,8" Margin="0,0,10,0"/>
-                <Button Content="Tạo mới" Click="Create_Click" IsDefault="True"
+                <Button x:Name="ConfirmBtn" Content="Tạo mới" Click="Create_Click" IsDefault="True"
                         Style="{StaticResource PrimaryBtn}" Padding="20,8"/>
             </StackPanel>
         </StackPanel>

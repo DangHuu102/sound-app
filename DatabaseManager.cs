@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using AdysTech.CredentialManager;
 using Dapper;
 using Microsoft.Data.Sqlite;
 
@@ -133,6 +136,14 @@ namespace soundapp
         public string? CoverUrl { get; set; }
     }
 
+    public class CachedLyricsItem
+    {
+        public string CacheKey { get; set; } = "";
+        public string? SyncedLrc { get; set; }
+        public string? PlainLyrics { get; set; }
+        public bool IsInstrumental { get; set; }
+    }
+
     public static class DatabaseManager
     {
         private static readonly object _initLock = new();
@@ -206,6 +217,19 @@ namespace soundapp
                         CREATE TABLE IF NOT EXISTS AppSettings (
                             Key TEXT PRIMARY KEY,
                             Value TEXT NOT NULL
+                        );
+                        CREATE TABLE IF NOT EXISTS LyricsCache (
+                            CacheKey TEXT PRIMARY KEY,
+                            SyncedLrc TEXT,
+                            PlainLyrics TEXT,
+                            IsInstrumental INTEGER NOT NULL DEFAULT 0,
+                            UpdatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS LocalFolders (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            UserId INTEGER NOT NULL DEFAULT 0,
+                            FolderPath TEXT NOT NULL,
+                            CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
                         );");
 
                     // Cố gắng thêm cột nếu bảng đã tồn tại từ bản cũ
@@ -319,12 +343,62 @@ namespace soundapp
             catch { }
         }
 
-        // Hash mật khẩu đơn giản (production nên dùng BCrypt)
+        // Băm mật khẩu chuẩn bảo mật PBKDF2-SHA256 có muối ngẫu nhiên từng tài khoản
+        // (tương thích ngược và tự nâng cấp dần các tài khoản SHA-256 cũ khi đăng nhập)
+        private const int Pbkdf2Iterations = 100_000;
+        private const string SessionCredentialKey = "SoundStudio_Session";
+
         private static string HashPassword(string password)
         {
-            using var sha = System.Security.Cryptography.SHA256.Create();
+            byte[] salt = RandomNumberGenerator.GetBytes(16);
+            byte[] key = Rfc2898DeriveBytes.Pbkdf2(
+                password,
+                salt,
+                Pbkdf2Iterations,
+                HashAlgorithmName.SHA256,
+                32);
+            return $"pbkdf2${Pbkdf2Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(key)}";
+        }
+
+        private static string LegacyHashPassword(string password)
+        {
+            using var sha = SHA256.Create();
             var bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password + "soundstudio_salt"));
             return Convert.ToHexString(bytes);
+        }
+
+        private static bool VerifyPassword(string password, string storedHash, out bool needsUpgrade)
+        {
+            needsUpgrade = false;
+            if (string.IsNullOrEmpty(storedHash)) return false;
+
+            if (storedHash.StartsWith("pbkdf2$", StringComparison.Ordinal))
+            {
+                var parts = storedHash.Split('$');
+                if (parts.Length == 4 && int.TryParse(parts[1], out int iterations))
+                {
+                    try
+                    {
+                        byte[] salt = Convert.FromBase64String(parts[2]);
+                        byte[] expected = Convert.FromBase64String(parts[3]);
+                        byte[] actual = Rfc2898DeriveBytes.Pbkdf2(
+                            password,
+                            salt,
+                            iterations,
+                            HashAlgorithmName.SHA256,
+                            expected.Length);
+                        return CryptographicOperations.FixedTimeEquals(actual, expected);
+                    }
+                    catch { return false; }
+                }
+                return false;
+            }
+
+            // Tương thích ngược với tài khoản SHA-256 cũ
+            string legacy = LegacyHashPassword(password);
+            bool match = string.Equals(storedHash, legacy, StringComparison.OrdinalIgnoreCase);
+            if (match) needsUpgrade = true;
+            return match;
         }
 
         public static bool Register(string email, string password, string displayName, string university, string studentId)
@@ -448,7 +522,7 @@ namespace soundapp
             if (user == null)
                 return (false, "Không tìm thấy tài khoản.");
 
-            if (!string.Equals(user.PasswordHash, HashPassword(currentPassword), StringComparison.OrdinalIgnoreCase))
+            if (!VerifyPassword(currentPassword, user.PasswordHash, out _))
                 return (false, "Mật khẩu hiện tại không chính xác.");
 
             connection.Execute("UPDATE Users SET PasswordHash = @Hash WHERE Id = @Id",
@@ -563,11 +637,27 @@ namespace soundapp
         {
             using var connection = new SqliteConnection(GetConnectionString());
             // Cho phép đăng nhập bằng email HOẶC username (DisplayName)
-            return connection.QueryFirstOrDefault<User>(
+            var user = connection.QueryFirstOrDefault<User>(
                 @"SELECT * FROM Users 
-                  WHERE (LOWER(Email) = LOWER(@Input) OR LOWER(DisplayName) = LOWER(@Input))
-                  AND PasswordHash = @Hash",
-                new { Input = emailOrUsername.Trim(), Hash = HashPassword(password) });
+                  WHERE LOWER(Email) = LOWER(@Input) OR LOWER(DisplayName) = LOWER(@Input)",
+                new { Input = emailOrUsername.Trim() });
+
+            if (user == null || !VerifyPassword(password, user.PasswordHash, out bool needsUpgrade))
+                return null;
+
+            if (needsUpgrade)
+            {
+                try
+                {
+                    string upgradedHash = HashPassword(password);
+                    connection.Execute("UPDATE Users SET PasswordHash = @Hash WHERE Id = @Id",
+                        new { Hash = upgradedHash, Id = user.Id });
+                    user.PasswordHash = upgradedHash;
+                }
+                catch { }
+            }
+
+            return user;
         }
 
         public static void AddHistory(string title, string url, string thumbnailUrl)
@@ -737,6 +827,29 @@ namespace soundapp
                 new { Name = name.Trim(), UserId = CurrentUserId }) > 0;
         }
 
+        public static (bool Ok, string Message) RenamePlaylist(int playlistId, string newName)
+        {
+            string clean = (newName ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(clean))
+                return (false, "Tên playlist không được để trống.");
+            if (clean.Length > 50)
+                clean = clean.Substring(0, 50);
+
+            using var connection = new SqliteConnection(GetConnectionString());
+            int duplicate = connection.QueryFirstOrDefault<int>(
+                "SELECT COUNT(1) FROM Playlists WHERE LOWER(Name) = LOWER(@Name) AND UserId = @UserId AND Id <> @Id",
+                new { Name = clean, UserId = CurrentUserId, Id = playlistId });
+            if (duplicate > 0)
+                return (false, "Bạn đã có một playlist khác trùng tên này.");
+
+            int rows = connection.Execute(
+                "UPDATE Playlists SET Name = @Name WHERE Id = @Id AND UserId = @UserId",
+                new { Name = clean, Id = playlistId, UserId = CurrentUserId });
+            return rows > 0
+                ? (true, $"Đã đổi tên playlist thành '{clean}'")
+                : (false, "Không tìm thấy playlist để đổi tên.");
+        }
+
         public static void DeletePlaylist(int playlistId)
         {
             using var connection = new SqliteConnection(GetConnectionString());
@@ -794,21 +907,51 @@ namespace soundapp
             return rows > 0;
         }
 
-        private static string GetSessionFilePath() =>
+        private static string GetLegacySessionFilePath() =>
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "session.dat");
 
         public static void SaveRememberedUser(int userId)
         {
-            try { File.WriteAllText(GetSessionFilePath(), userId.ToString()); } catch { }
+            try
+            {
+                try { CredentialManager.RemoveCredentials(SessionCredentialKey); } catch { }
+                var cred = new NetworkCredential($"uid:{userId}", $"{userId}:{Environment.MachineName}");
+                CredentialManager.SaveCredentials(SessionCredentialKey, cred);
+
+                // Dọn tệp session.dat dạng văn bản thuần cũ nếu còn tồn tại
+                string legacyPath = GetLegacySessionFilePath();
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
+            }
+            catch { }
         }
 
         public static User? LoadRememberedUser()
         {
             try
             {
-                string path = GetSessionFilePath();
-                if (!File.Exists(path)) return null;
-                if (!int.TryParse(File.ReadAllText(path).Trim(), out int userId)) return null;
+                int userId = 0;
+
+                // 1. Đọc từ Windows Credential Manager (mã hóa DPAPI)
+                try
+                {
+                    var cred = CredentialManager.GetCredentials(SessionCredentialKey);
+                    if (cred != null && !string.IsNullOrWhiteSpace(cred.UserName) && cred.UserName.StartsWith("uid:", StringComparison.Ordinal))
+                        int.TryParse(cred.UserName.Substring(4), out userId);
+                }
+                catch { }
+
+                // 2. Tự động di trú tệp session.dat cũ sang Credential Manager rồi xóa
+                if (userId <= 0)
+                {
+                    string legacyPath = GetLegacySessionFilePath();
+                    if (File.Exists(legacyPath) && int.TryParse(File.ReadAllText(legacyPath).Trim(), out int legacyId) && legacyId > 0)
+                    {
+                        userId = legacyId;
+                        SaveRememberedUser(legacyId);
+                    }
+                }
+
+                if (userId <= 0) return null;
                 using var connection = new SqliteConnection(GetConnectionString());
                 return connection.QueryFirstOrDefault<User>("SELECT * FROM Users WHERE Id = @Id", new { Id = userId });
             }
@@ -817,10 +960,11 @@ namespace soundapp
 
         public static void ClearRememberedUser()
         {
+            try { CredentialManager.RemoveCredentials(SessionCredentialKey); } catch { }
             try
             {
-                string path = GetSessionFilePath();
-                if (File.Exists(path)) File.Delete(path);
+                string legacyPath = GetLegacySessionFilePath();
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
             }
             catch { }
         }
@@ -954,6 +1098,111 @@ namespace soundapp
                 return true;
             }
             catch { return false; }
+        }
+
+        // Tùy chọn cá nhân cục bộ (âm lượng, EQ, thiết bị đầu ra, chế độ lặp) — mọi người dùng đều lưu được
+        public static string GetUserPref(string key, string defaultValue = "")
+        {
+            return GetSetting("pref_" + key, defaultValue);
+        }
+
+        public static void SetUserPref(string key, string value)
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute(
+                    "INSERT OR REPLACE INTO AppSettings (Key, Value) VALUES (@Key, @Value)",
+                    new { Key = "pref_" + key, Value = value ?? "" });
+            }
+            catch { }
+        }
+
+        // Bộ nhớ đệm Lời bài hát (LyricsCache)
+        public static CachedLyricsItem? GetCachedLyrics(string cacheKey)
+        {
+            if (string.IsNullOrWhiteSpace(cacheKey)) return null;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.QueryFirstOrDefault<CachedLyricsItem>(
+                    "SELECT CacheKey, SyncedLrc, PlainLyrics, IsInstrumental FROM LyricsCache WHERE CacheKey = @Key",
+                    new { Key = cacheKey });
+            }
+            catch { return null; }
+        }
+
+        public static void SaveCachedLyrics(string cacheKey, string? syncedLrc, string? plainLyrics, bool isInstrumental)
+        {
+            if (string.IsNullOrWhiteSpace(cacheKey)) return;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute(
+                    @"INSERT OR REPLACE INTO LyricsCache (CacheKey, SyncedLrc, PlainLyrics, IsInstrumental, UpdatedAt)
+                      VALUES (@Key, @Synced, @Plain, @Inst, @Now)",
+                    new
+                    {
+                        Key = cacheKey,
+                        Synced = syncedLrc,
+                        Plain = plainLyrics,
+                        Inst = isInstrumental ? 1 : 0,
+                        Now = DateTime.UtcNow
+                    });
+            }
+            catch { }
+        }
+
+        // Thư mục Nhạc máy (Local Vault) tách biệt theo từng UserId
+        public static List<LocalMusicFolder> GetLocalFolders()
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.Query<LocalMusicFolder>(
+                    "SELECT Id, UserId, FolderPath FROM LocalFolders WHERE UserId = @UserId ORDER BY CreatedAt DESC",
+                    new { UserId = CurrentUserId }).ToList();
+            }
+            catch { return new List<LocalMusicFolder>(); }
+        }
+
+        public static bool AddLocalFolder(string folderPath)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+                return false;
+            string normalized = Path.GetFullPath(folderPath).TrimEnd('\\', '/');
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                int exists = connection.QueryFirstOrDefault<int>(
+                    "SELECT COUNT(1) FROM LocalFolders WHERE UserId = @UserId AND LOWER(FolderPath) = LOWER(@Path)",
+                    new { UserId = CurrentUserId, Path = normalized });
+                if (exists > 0) return false;
+
+                connection.Execute(
+                    "INSERT INTO LocalFolders (UserId, FolderPath) VALUES (@UserId, @Path)",
+                    new { UserId = CurrentUserId, Path = normalized });
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public static void RemoveLocalFolder(int folderId)
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute(
+                    "DELETE FROM LocalFolders WHERE Id = @Id AND UserId = @UserId",
+                    new { Id = folderId, UserId = CurrentUserId });
+            }
+            catch { }
         }
 
         public static void RecordTasteSignal(string songTitle, string artistName, string url, string signalType, int? userIdOverride = null)

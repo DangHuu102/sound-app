@@ -107,7 +107,7 @@ namespace soundapp
             if (!string.Equals(_loadedThumbUrl, thumb, StringComparison.Ordinal))
             {
                 _loadedThumbUrl = thumb;
-                ThumbnailImage.Source = null;
+                ThumbnailImageBrush.ImageSource = null;
 
                 if (!string.IsNullOrWhiteSpace(thumb))
                     _ = LoadMiniArtworkAsync(thumb);
@@ -122,7 +122,12 @@ namespace soundapp
             await Dispatcher.InvokeAsync(() =>
             {
                 if (string.Equals(_loadedThumbUrl, url, StringComparison.Ordinal))
-                    ThumbnailImage.Source = bmp;
+                {
+                    ThumbnailImageBrush.ImageSource = bmp;
+                    var palette = AmbientColorExtractor.Extract(bmp);
+                    MiniAmbientShadow.Color = palette.PrimaryAccent;
+                    CardRoot.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, palette.PrimaryAccent.R, palette.PrimaryAccent.G, palette.PrimaryAccent.B));
+                }
             });
         }
 

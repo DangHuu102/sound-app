@@ -25,4 +25,13 @@ namespace soundapp
         public bool IsFavorited { get; set; }
         public bool CanRemoveFromPlaylist { get; set; }
     }
+
+    public class LocalMusicFolder
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        public string FolderPath { get; set; } = "";
+        public string FolderName => System.IO.Path.GetFileName(FolderPath.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : FolderPath;
+        public int TrackCount { get; set; }
+    }
 }

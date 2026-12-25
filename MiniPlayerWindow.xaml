@@ -11,12 +11,12 @@
         PreviewMouseWheel="Window_PreviewMouseWheel"
         Closed="Window_Closed">
 
-    <Border x:Name="CardRoot" Background="#F6141926" CornerRadius="14"
+    <Border x:Name="CardRoot" Background="#F60E121D" CornerRadius="16"
             BorderBrush="#2C354D" BorderThickness="1"
             Margin="8"
             MouseLeftButtonDown="Window_MouseLeftButtonDown">
         <Border.Effect>
-            <DropShadowEffect Color="Black" BlurRadius="20" ShadowDepth="6" Opacity="0.72"/>
+            <DropShadowEffect x:Name="MiniAmbientShadow" Color="#38BDF8" BlurRadius="22" ShadowDepth="4" Opacity="0.32"/>
         </Border.Effect>
 
         <Grid>
@@ -64,18 +64,16 @@
             <Border x:Name="ArtworkBox" Grid.Row="1" Margin="12,0,12,0" CornerRadius="10"
                     Background="{StaticResource CoverPlaceholderGradient}" ClipToBounds="True">
                 <Grid>
-                    <Border x:Name="MiniArtClipMask" Background="Black" CornerRadius="10"/>
-
                     <!-- Placeholder Disc -->
                     <Path Data="{StaticResource IconDisc}" Width="62" Height="62" Stretch="Uniform"
-                          Fill="#3D3859" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          Fill="#3F4D75" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                     <!-- Crisp Rounded Cover Art -->
-                    <Image x:Name="ThumbnailImage" Stretch="UniformToFill">
-                        <Image.OpacityMask>
-                            <VisualBrush Visual="{Binding ElementName=MiniArtClipMask}"/>
-                        </Image.OpacityMask>
-                    </Image>
+                    <Border CornerRadius="10">
+                        <Border.Background>
+                            <ImageBrush x:Name="ThumbnailImageBrush" Stretch="UniformToFill"/>
+                        </Border.Background>
+                    </Border>
 
                     <!-- Hover Scrim + Transport Controls -->
                     <Border x:Name="HoverControlsOverlay" CornerRadius="10" Background="#9908080E" Opacity="0">
@@ -112,7 +110,7 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="CircleBd" Property="Background" Value="#E4E4E7"/>
+                                                    <Setter TargetName="CircleBd" Property="Background" Value="{StaticResource BrandAccentHoverBrush}"/>
                                                 </Trigger>
                                                 <Trigger Property="Tag" Value="playing">
                                                     <Setter TargetName="PlayIconPath" Property="Data" Value="{StaticResource IconPause}"/>

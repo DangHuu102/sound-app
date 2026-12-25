@@ -4,16 +4,16 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- =================================================================== -->
-        <!-- 1. SOUND STUDIO ARCTIC GRAPHITE & ELECTRIC COBALT-SKY TOKENS        -->
+        <!-- 1. SOUND STUDIO 3.0 — OBSIDIAN SPATIAL & ICE-COBALT DESIGN TOKENS   -->
         <!-- =================================================================== -->
-        <Color x:Key="ColorBgShell">#0B0D12</Color>
-        <Color x:Key="ColorBgCanvas">#0F1219</Color>
-        <Color x:Key="ColorBgSurface">#151923</Color>
-        <Color x:Key="ColorBgPlayerBar">#171C28</Color>
-        <Color x:Key="ColorBgCard">#1A202E</Color>
-        <Color x:Key="ColorBgElevated">#21283A</Color>
-        <Color x:Key="ColorBgHover">#283147</Color>
-        <Color x:Key="ColorBgActive">#313C57</Color>
+        <Color x:Key="ColorBgShell">#080A0F</Color>
+        <Color x:Key="ColorBgCanvas">#0D1017</Color>
+        <Color x:Key="ColorBgSurface">#121621</Color>
+        <Color x:Key="ColorBgPlayerBar">#111520</Color>
+        <Color x:Key="ColorBgCard">#161B29</Color>
+        <Color x:Key="ColorBgElevated">#1C2234</Color>
+        <Color x:Key="ColorBgHover">#232B41</Color>
+        <Color x:Key="ColorBgActive">#2B3550</Color>
 
         <Color x:Key="ColorBorderSubtle">#1E2434</Color>
         <Color x:Key="ColorBorderDefault">#2A3248</Color>
@@ -144,6 +144,16 @@
         <StreamGeometry x:Key="IconChevronLeft">M15.41,7.41 L14,6 L8,12 L14,18 L15.41,16.59 L10.83,12 L15.41,7.41 Z</StreamGeometry>
         <StreamGeometry x:Key="IconChevronRight">M10,6 L8.59,7.41 L13.17,12 L8.59,16.59 L10,18 L16,12 L10,6 Z</StreamGeometry>
         <StreamGeometry x:Key="IconShield">M12,1 L3,5 V11 C3,16.55 6.84,21.74 12,23 C17.16,21.74 21,16.55 21,11 V5 L12,1 Z M12,11.99 H19 C18.47,16.11 15.72,19.78 12,20.93 V12 H5 V6.3 L12,3.19 V11.99 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconLyrics">M12,14 C13.66,14 15,12.66 15,11 V5 C15,3.34 13.66,2 12,2 C10.34,2 9,3.34 9,5 V11 C9,12.66 10.34,14 12,14 Z M17,11 C17,13.76 14.76,16 12,16 C9.24,16 7,13.76 7,11 H5 C5,14.53 7.61,17.43 11,17.92 V21 H13 V17.92 C16.39,17.43 19,14.53 19,11 H17 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconEqualizer">M10,20 H14 V4 H10 V20 Z M4,20 H8 V12 H4 V20 Z M16,9 V20 H20 V9 H16 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconMoon">M12,3 C7.03,3 3,7.03 3,12 C3,16.97 7.03,21 12,21 C15.53,21 18.59,18.96 20.06,16 C19.04,16.32 17.95,16.45 16.82,16.34 C12.48,15.9 9.1,12.52 8.66,8.18 C8.55,7.05 8.68,5.96 9,4.94 C6.04,6.41 4,9.47 4,13 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconEdit">M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 L3,17.25 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 L20.71,7.04 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconArrowUp">M7.41,15.41 L12,10.83 L16.59,15.41 L18,14 L12,8 L6,14 L7.41,15.41 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconArrowDown">M7.41,8.59 L12,13.17 L16.59,8.59 L18,10 L12,16 L6,10 L7.41,8.59 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconSpeaker">M17,2 H7 C5.9,2 5,2.9 5,4 V20 C5,21.1 5.9,22 7,22 H17 C18.1,22 19,21.1 19,20 V4 C19,2.9 18.1,2 17,2 Z M12,4 C13.1,4 14,4.9 14,6 C14,7.1 13.1,8 12,8 C10.9,8 10,7.1 10,6 C10,4.9 10.9,4 12,4 Z M12,20 C9.24,20 7,17.76 7,15 C7,12.24 9.24,10 12,10 C14.76,10 17,12.24 17,15 C17,17.76 14.76,20 12,20 Z M12,12 C10.34,12 9,13.34 9,15 C9,16.66 10.34,18 12,18 C13.66,18 15,16.66 15,15 C15,13.34 13.66,12 12,12 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconRefresh">M17.65,6.35 C16.2,4.9 14.21,4 12,4 C7.58,4 4.01,7.58 4.01,12 C4.01,16.42 7.58,20 12,20 C15.73,20 18.84,17.45 19.73,14 H17.65 C16.83,16.33 14.61,18 12,18 C8.69,18 6,15.31 6,12 C6,8.69 8.69,6 12,6 C13.66,6 15.14,6.69 16.22,7.78 L13,11 H20 V4 L17.65,6.35 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconFocus">M7,14 H5 V19 H10 V17 H7 V14 Z M5,10 H7 V7 H10 V5 H5 V10 Z M17,17 H14 V19 H19 V14 H17 V17 Z M14,5 V7 H17 V10 H19 V5 H14 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconSave">M17,3 H5 C3.89,3 3,3.9 3,5 V19 C3,20.1 3.89,21 5,21 H19 C20.1,21 21,20.1 21,19 V7 L17,3 Z M12,19 C10.34,19 9,17.66 9,16 C9,14.34 10.34,13 12,13 C13.66,13 15,14.34 15,16 C15,17.66 13.66,19 12,19 Z M15,9 H5 V5 H15 V9 Z</StreamGeometry>
 
         <!-- =================================================================== -->
         <!-- 3. GLOBAL DARK TOOLTIP                                              -->
@@ -835,6 +845,172 @@
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- =================================================================== -->
+        <!-- 11. VERTICAL 10-BAND STUDIO EQ FADER SLIDER                         -->
+        <!-- =================================================================== -->
+        <Style x:Key="VerticalEqSlider" TargetType="{x:Type Slider}">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="150"/>
+            <Setter Property="Minimum" Value="-12"/>
+            <Setter Property="Maximum" Value="12"/>
+            <Setter Property="TickFrequency" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Slider}">
+                        <Grid x:Name="EqRoot" Background="Transparent" HorizontalAlignment="Center">
+                            <!-- 0 dB center notch line -->
+                            <Border Height="1" Width="20" Background="#36415E" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <!-- Track groove -->
+                            <Border Width="5" Background="#1D2436" BorderBrush="#2C3652" BorderThickness="1" CornerRadius="2.5" HorizontalAlignment="Center"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Width="5" CornerRadius="0,0,2.5,2.5" Background="{StaticResource BrandGradientBrush}"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb x:Name="EqThumb" Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Border x:Name="KnobBd" Width="22" Height="11" CornerRadius="4"
+                                                        Background="#E2E8F0" BorderBrush="#38BDF8" BorderThickness="1">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="2" Opacity="0.6"/>
+                                                    </Border.Effect>
+                                                    <Border Height="1.5" Width="10" Background="#4F46E5" CornerRadius="1" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="KnobBd" Property="Background" Value="#FFFFFF"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="KnobBd" Property="Background" Value="#38BDF8"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Width="5" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="EqRoot" Property="Opacity" Value="0.38"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- =================================================================== -->
+        <!-- 12. DARK OBSIDIAN STUDIO COMBOBOX (WASAPI OUTPUT DEVICE PICKER)     -->
+        <!-- =================================================================== -->
+        <Style x:Key="StudioComboBoxItem" TargetType="{x:Type ComboBoxItem}">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="2,1">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2A6366F1"/>
+                                <Setter Property="Foreground" Value="#38BDF8"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="StudioComboBox" TargetType="{x:Type ComboBox}">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="#141926"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource StudioComboBoxItem}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBox}">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn" Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Border x:Name="CbBd" Background="#141926" BorderBrush="#2A3248" BorderThickness="1" CornerRadius="8" Padding="12,0,10,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="11" Height="11"
+                                                      Stretch="Uniform" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CbBd" Property="BorderBrush" Value="#38BDF8"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="12,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+
+                            <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" VerticalOffset="4">
+                                <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="240"
+                                        Background="#131824" BorderBrush="#2E3854" BorderThickness="1"
+                                        CornerRadius="9" Padding="4" Margin="0,2,8,8">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="5" Opacity="0.7"/>
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
