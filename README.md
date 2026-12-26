@@ -67,6 +67,11 @@ Dự án xây dựng trên **.NET 10.0 (`net10.0-windows`) — WPF** hoàn toàn
 - Windows 10 / 11
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
+### Tải nhanh bản vá / chạy ngay (.zip — Windows x64)
+
+- **Bản phát hành mới nhất (`v3.2.0`, 2.97 MB)**: [SoundStudio-v3.2.0-win-x64.zip](releases/SoundStudio-v3.2.0-win-x64.zip) • [SHA256SUMS.txt](releases/SHA256SUMS.txt)
+- Chỉ cần giải nén đè vào thư mục ứng dụng hiện tại (tệp dữ liệu `soundapp.db` của bạn không bị ghi đè) và chạy `soundapp.exe`.
+
 ### Khởi chạy từ mã nguồn
 
 ```bash
