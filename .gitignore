@@ -25,10 +25,13 @@ debug_log.txt
 
 # Du lieu that cua nguoi dung (Real user data)
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 *.sqlite-shm
 *.sqlite-wal
+session.dat
 *.bak
 *.xlsx
 *.csv

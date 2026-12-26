@@ -81,6 +81,7 @@ namespace soundapp
         private readonly Dictionary<string, Button> _eqPresetButtons = new(StringComparer.OrdinalIgnoreCase);
         private bool _isUpdatingEqUi = true;
         private bool _isUpdatingSpatialUi = true;
+        private bool _isPaintingEqCurve = false;
         private float _preAmpDb = 0f;
         private float _stereoWidth = 1.0f;
         private float _balance = 0f;
@@ -850,6 +851,65 @@ namespace soundapp
 
         private void EqCurveHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateEqResponseCurve();
 
+        private void EqCurveHost_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (EqCurveHost == null || !_eqEnabled) return;
+            if (e.ClickCount == 2)
+            {
+                ApplyEqPointFromCursor(e.GetPosition(EqCurveHost), resetBandToZero: true);
+                e.Handled = true;
+                return;
+            }
+            _isPaintingEqCurve = true;
+            EqCurveHost.CaptureMouse();
+            ApplyEqPointFromCursor(e.GetPosition(EqCurveHost), resetBandToZero: false);
+            e.Handled = true;
+        }
+
+        private void EqCurveHost_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isPaintingEqCurve || EqCurveHost == null) return;
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                _isPaintingEqCurve = false;
+                EqCurveHost.ReleaseMouseCapture();
+                return;
+            }
+            ApplyEqPointFromCursor(e.GetPosition(EqCurveHost), resetBandToZero: false);
+        }
+
+        private void EqCurveHost_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isPaintingEqCurve || EqCurveHost == null) return;
+            _isPaintingEqCurve = false;
+            EqCurveHost.ReleaseMouseCapture();
+            e.Handled = true;
+        }
+
+        private void ApplyEqPointFromCursor(Point pt, bool resetBandToZero)
+        {
+            double w = EqCurveHost.ActualWidth;
+            double h = EqCurveHost.ActualHeight;
+            if (w <= 20 || h <= 16) return;
+
+            int bandIdx = Math.Clamp((int)Math.Floor(pt.X / (w / 10.0)), 0, 9);
+            float newGain;
+            if (resetBandToZero)
+            {
+                newGain = 0f;
+            }
+            else
+            {
+                double padY = 9.0;
+                double usableH = Math.Max(10.0, h - 2.0 * padY);
+                double norm = 1.0 - Math.Clamp((pt.Y - padY) / usableH, 0.0, 1.0);
+                newGain = (float)Math.Round(norm * 24.0 - 12.0, 1);
+            }
+
+            if (_eqSliders[bandIdx] != null)
+                _eqSliders[bandIdx].Value = newGain;
+        }
+
         public void UpdateEqResponseCurve()
         {
             if (EqCurveHost == null || EqCurveStrokePath == null || EqCurveFillPath == null || EqCurveNodesCanvas == null)
@@ -1267,6 +1327,11 @@ namespace soundapp
             }
             if (VuLeftBar != null) VuLeftBar.Width = 0;
             if (VuRightBar != null) VuRightBar.Width = 0;
+            if (VuDbReadoutText != null)
+            {
+                VuDbReadoutText.Text = "-∞ dB";
+                VuDbReadoutText.Foreground = (Brush)Application.Current.FindResource("TextMutedBrush");
+            }
         }
 
         private void VisualizerTimer_Tick(object? sender, EventArgs e)
@@ -1299,9 +1364,27 @@ namespace soundapp
                 }
             }
 
-            double vuMaxWidth = 282.0;
+            double vuMaxWidth = 228.0;
             if (VuLeftBar != null) VuLeftBar.Width = Math.Clamp(leftPeak * vuMaxWidth, 0, vuMaxWidth);
             if (VuRightBar != null) VuRightBar.Width = Math.Clamp(rightPeak * vuMaxWidth, 0, vuMaxWidth);
+
+            if (VuDbReadoutText != null)
+            {
+                float peak = MathF.Max(leftPeak, rightPeak);
+                if (peak <= 0.0005f)
+                {
+                    VuDbReadoutText.Text = "-∞ dB";
+                    VuDbReadoutText.Foreground = (Brush)Application.Current.FindResource("TextMutedBrush");
+                }
+                else
+                {
+                    float db = Math.Clamp(20f * MathF.Log10(peak), -60f, 0f);
+                    VuDbReadoutText.Text = $"{db:0.0} dB";
+                    VuDbReadoutText.Foreground = db >= -1.2f
+                        ? (Brush)Application.Current.FindResource("WarningBrush")
+                        : (Brush)Application.Current.FindResource("StudioCyanBrush");
+                }
+            }
 
             if (LimiterStatusText != null)
             {
@@ -4005,6 +4088,52 @@ namespace soundapp
                     ShowNotification("Đã xóa bài hát khỏi playlist", "info");
                 }
             }
+        }
+
+        private void QueueRow_RightClick(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.DataContext is not TrackItem track || string.IsNullOrWhiteSpace(track.YoutubeUrl))
+                return;
+
+            e.Handled = true;
+            var menu = new ContextMenu();
+
+            var playNow = new MenuItem { Header = "Phát ngay" };
+            playNow.Click += (_, _) => QueueItem_Click(fe, new RoutedEventArgs());
+            menu.Items.Add(playNow);
+
+            int idx = _queueItems.IndexOf(track);
+            if (idx > 0)
+            {
+                var moveTop = new MenuItem { Header = "Đưa lên đầu hàng chờ (Phát kế tiếp)" };
+                moveTop.Click += (_, _) =>
+                {
+                    int cur = _queueItems.IndexOf(track);
+                    if (cur > 0) _queueItems.Move(cur, 0);
+                    ShowNotification($"Sẽ phát kế tiếp: '{track.Title}'", "info");
+                };
+                menu.Items.Add(moveTop);
+            }
+
+            menu.Items.Add(new Separator());
+
+            var savePl = new MenuItem { Header = "Lưu vào Playlist..." };
+            savePl.Click += (_, _) => ShowAddTrackToPlaylistMenu(fe, track.Title, track.DisplayArtist, track.YoutubeUrl, track.ThumbnailUrl);
+            menu.Items.Add(savePl);
+
+            var infoItem = new MenuItem { Header = "Thông tin kỹ thuật (Properties)" };
+            infoItem.Click += (_, _) => OpenTrackInfoInspector(track.Title, track.DisplayArtist, track.YoutubeUrl, "Hàng chờ");
+            menu.Items.Add(infoItem);
+
+            menu.Items.Add(new Separator());
+
+            var remItem = new MenuItem { Header = "Xóa khỏi hàng chờ" };
+            remItem.Click += (_, _) => _queueItems.Remove(track);
+            menu.Items.Add(remItem);
+
+            menu.PlacementTarget = fe;
+            menu.Placement = PlacementMode.MousePoint;
+            menu.IsOpen = true;
         }
 
         private void QueueItem_Click(object sender, RoutedEventArgs e)

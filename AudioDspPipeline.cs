@@ -68,6 +68,7 @@ namespace soundapp
         private volatile float _volume = 1.0f;
         private volatile float _fadeMultiplier = 1.0f;
         private volatile float _preAmpLinear = 1.0f;
+        private float _smoothedGain = 1.0f;          // Làm mượt biên độ từng mẫu (~5ms) triệt tiêu hoàn toàn tiếng lộp bộp khi kéo Volume / Mute
         private volatile float _stereoWidth = 1.0f;  // 0.0 = Mono, 1.0 = Natural, 1.6 = Wide 3D Stage
         private volatile float _balance = 0.0f;      // -1.0 = Full Left, 0.0 = Center, +1.0 = Full Right
         private volatile float _reverbMix = 0.0f;    // 0.0 = Dry, up to 0.65 = Lush Concert / Slowed+Reverb Hall
@@ -192,6 +193,7 @@ namespace soundapp
             _eqEnabled = eqEnabled;
             _volume = Math.Clamp(initialVolume, 0f, 1.5f);
             PreAmpDb = preAmpDb;
+            _smoothedGain = _volume * _fadeMultiplier * _preAmpLinear;
             StereoWidth = stereoWidth;
             Balance = balance;
             ReverbMix = reverbMix;
@@ -375,7 +377,9 @@ namespace soundapp
                 return samplesRead;
             }
 
-            float gain = _volume * _fadeMultiplier * _preAmpLinear;
+            float targetGain = _volume * _fadeMultiplier * _preAmpLinear;
+            float smoothedGain = _smoothedGain;
+            const float gainSmoothCoeff = 0.0045f; // ~5ms exponential glide ở 44.1kHz -> không bao giờ tạo tiếng zipper noise!
             float width = _stereoWidth;
             float bal = _balance;
             float leftBalGain = bal > 0f ? 1f - bal : 1f;
@@ -436,6 +440,7 @@ namespace soundapp
                 for (int i = 0; i + frameStep - 1 < samplesRead; i += frameStep)
                 {
                     float ramp = rampPos < rampTotal ? (rampPos++ / (float)rampTotal) : 1f;
+                    smoothedGain += (targetGain - smoothedGain) * gainSmoothCoeff;
 
                     if (_channels == 2)
                     {
@@ -486,7 +491,7 @@ namespace soundapp
                             r = (mid - side) * rightBalGain;
                         }
 
-                        float totalGain = gain * autoGain * ramp;
+                        float totalGain = smoothedGain * autoGain * ramp;
                         l *= totalGain;
                         r *= totalGain;
 
@@ -523,7 +528,7 @@ namespace soundapp
                             }
                         }
 
-                        float totalGain = gain * autoGain * ramp;
+                        float totalGain = smoothedGain * autoGain * ramp;
                         float monoAcc = 0f;
                         for (int ch = 0; ch < _channels; ch++)
                         {
@@ -545,6 +550,7 @@ namespace soundapp
 
             _rmsSq = rmsSq;
             _autoGain = autoGain;
+            _smoothedGain = smoothedGain;
             _antiClickPosFrames = rampPos;
             _limiterActive = clipped;
             _peakLeft = Math.Clamp(maxL, 0f, 1f);
