@@ -1561,7 +1561,9 @@
                                         <TextBlock Text="Lệch nhịp:" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,5,0"/>
                                         <Button Content="-0.5s" Click="LyricsOffsetMinus_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="7,0" FontSize="10.5" Margin="0,0,3,0"/>
                                         <TextBlock x:Name="LyricsOffsetText" Text="0.0s" FontFamily="Cascadia Mono, Consolas, Segoe UI"
-                                                   FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" MinWidth="36" TextAlignment="Center"/>
+                                                   FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" MinWidth="36" TextAlignment="Center"
+                                                   Cursor="Hand" MouseLeftButtonUp="LyricsOffsetReset_Click"
+                                                   ToolTip="Bấm để đặt lại độ lệch lời bài hát về 0.0s"/>
                                         <Button Content="+0.5s" Click="LyricsOffsetPlus_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="7,0" FontSize="10.5" Margin="3,0,0,0"/>
                                     </StackPanel>
                                 </Grid>

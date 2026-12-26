@@ -149,6 +149,7 @@ namespace soundapp
         private CancellationTokenSource? _toastCts;
         private CancellationTokenSource? _confirmCts;
         private CancellationTokenSource? _downloadCts;
+        private CancellationTokenSource? _pauseFadeCts;
         private long _playRequestId;
         private int _currentSessionUserId = -1;
 
@@ -1630,6 +1631,15 @@ namespace soundapp
             string? src = _currentSourceUrl;
             TimeSpan duration = TotalDuration;
 
+            // Khôi phục độ lệch lời bài hát đã tinh chỉnh riêng cho từng bài
+            string lrcKey = BuildLyricsCacheKey(title, artist);
+            if (double.TryParse(DatabaseManager.GetUserPref("lrc_off:" + lrcKey, "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out double savedOff)
+                && Math.Abs(savedOff) <= 30.0)
+            {
+                _lyricsOffsetSeconds = Math.Round(savedOff, 1);
+                LyricsOffsetText.Text = FormatLyricsOffsetLabel(_lyricsOffsetSeconds);
+            }
+
             LyricsSourceText.Text = "Đang tìm lời...";
             LyricsStatusTitle.Text = $"Đang tìm lời cho \"{title}\"";
             LyricsStatusSub.Text = "Đang kiểm tra tệp .lrc cục bộ, bộ nhớ đệm SQLite và thư viện mở LRCLIB...";
@@ -1759,18 +1769,48 @@ namespace soundapp
             }
         }
 
+        public static string BuildLyricsCacheKey(string title, string artist)
+        {
+            return $"{LyricsService.CleanSongTitleForLyrics(title).ToLowerInvariant()}|{LyricsService.CleanArtistForLyrics(artist).ToLowerInvariant()}";
+        }
+
+        private static string FormatLyricsOffsetLabel(double seconds)
+        {
+            if (Math.Abs(seconds) < 0.05) return "0.0s";
+            return $"{(seconds > 0 ? "+" : "")}{seconds:0.0}s";
+        }
+
+        private void PersistCurrentLyricsOffset()
+        {
+            if (!HasCurrentTrack || string.IsNullOrWhiteSpace(_currentSongTitle)) return;
+            string key = BuildLyricsCacheKey(_currentSongTitle, _currentArtistName);
+            DatabaseManager.SetUserPref("lrc_off:" + key, _lyricsOffsetSeconds.ToString("0.0", CultureInfo.InvariantCulture));
+        }
+
         private void LyricsOffsetMinus_Click(object sender, RoutedEventArgs e)
         {
-            _lyricsOffsetSeconds = Math.Round(_lyricsOffsetSeconds - 0.5, 1);
-            LyricsOffsetText.Text = $"{(_lyricsOffsetSeconds >= 0 ? "+" : "")}{_lyricsOffsetSeconds:0.0}s";
+            _lyricsOffsetSeconds = Math.Clamp(Math.Round(_lyricsOffsetSeconds - 0.5, 1), -30.0, 30.0);
+            LyricsOffsetText.Text = FormatLyricsOffsetLabel(_lyricsOffsetSeconds);
+            PersistCurrentLyricsOffset();
             UpdateActiveLyricLine(CurrentPosition);
         }
 
         private void LyricsOffsetPlus_Click(object sender, RoutedEventArgs e)
         {
-            _lyricsOffsetSeconds = Math.Round(_lyricsOffsetSeconds + 0.5, 1);
-            LyricsOffsetText.Text = $"{(_lyricsOffsetSeconds >= 0 ? "+" : "")}{_lyricsOffsetSeconds:0.0}s";
+            _lyricsOffsetSeconds = Math.Clamp(Math.Round(_lyricsOffsetSeconds + 0.5, 1), -30.0, 30.0);
+            LyricsOffsetText.Text = FormatLyricsOffsetLabel(_lyricsOffsetSeconds);
+            PersistCurrentLyricsOffset();
             UpdateActiveLyricLine(CurrentPosition);
+        }
+
+        private void LyricsOffsetReset_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (Math.Abs(_lyricsOffsetSeconds) < 0.05) return;
+            _lyricsOffsetSeconds = 0.0;
+            LyricsOffsetText.Text = "0.0s";
+            PersistCurrentLyricsOffset();
+            UpdateActiveLyricLine(CurrentPosition);
+            ShowNotification("Đã đặt lại độ lệch lời bài hát về 0.0s.", "info");
         }
 
         private void ReloadLyrics_Click(object sender, RoutedEventArgs e) => LoadLyricsForCurrentTrack(forceReload: true);
@@ -1850,7 +1890,16 @@ namespace soundapp
                     string raw = File.ReadAllText(dlg.FileName);
                     var parsed = LyricsService.ParseLrcOrPlain(raw, $"Tệp: {Path.GetFileName(dlg.FileName)}");
                     ApplyLyricsResult(parsed);
-                    ShowNotification($"Đã nạp lời bài hát từ '{Path.GetFileName(dlg.FileName)}'", "info");
+                    if (HasCurrentTrack && !string.IsNullOrWhiteSpace(_currentSongTitle) && parsed.Found && parsed.Lines.Count > 0)
+                    {
+                        string cacheKey = BuildLyricsCacheKey(_currentSongTitle, _currentArtistName);
+                        DatabaseManager.SaveCachedLyrics(cacheKey, parsed.IsSynced ? raw : null, parsed.IsSynced ? null : raw, false);
+                        ShowNotification($"Đã nạp & lưu vĩnh viễn lời bài hát từ '{Path.GetFileName(dlg.FileName)}'!", "info");
+                    }
+                    else
+                    {
+                        ShowNotification($"Đã nạp lời bài hát từ '{Path.GetFileName(dlg.FileName)}'", "info");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -3281,6 +3330,7 @@ namespace soundapp
 
         private void StopAudio()
         {
+            _pauseFadeCts?.Cancel();
             _isManualStop = true;
             _seekTimer.Stop();
 
@@ -5564,16 +5614,40 @@ namespace soundapp
 
             if (_isPlaying)
             {
-                _waveOut?.Pause();
                 _isPlaying = false;
                 PlayPauseBtn.Tag = "paused";
                 YoutubeStatusText.Text = "TẠM DỪNG";
                 _seekTimer.Stop();
                 SaveCurrentTrackSessionSnapshot();
                 NotifyPlaybackStateChanged();
+
+                // Click-free Soft Pause Micro-Fade: làm mượt biên độ về 0 (-60dB) trong 70ms trước khi dừng WASAPI
+                _pauseFadeCts?.Cancel();
+                _pauseFadeCts?.Dispose();
+                _pauseFadeCts = new CancellationTokenSource();
+                var pauseToken = _pauseFadeCts.Token;
+                var targetOut = _waveOut;
+
+                if (_dspPipeline != null && targetOut != null)
+                {
+                    _dspPipeline.FadeMultiplier = 0.0f;
+                    try
+                    {
+                        await Task.Delay(70, pauseToken);
+                        if (!pauseToken.IsCancellationRequested && !_isPlaying && ReferenceEquals(_waveOut, targetOut))
+                            targetOut.Pause();
+                    }
+                    catch (OperationCanceledException) { }
+                }
+                else
+                {
+                    targetOut?.Pause();
+                }
             }
             else
             {
+                _pauseFadeCts?.Cancel();
+
                 if (_waveOut == null || _mfReader == null)
                 {
                     await HotSwapAudioDeviceAsync(_soundFilePath, TimeSpan.Zero, keepPlaying: true);
@@ -6211,6 +6285,7 @@ namespace soundapp
             _toastCts?.Cancel();
             _confirmCts?.Cancel();
             _downloadCts?.Cancel();
+            _pauseFadeCts?.Cancel();
             _localScanCts?.Cancel();
             StopAudio();
             _mediaKeyService?.Dispose();
