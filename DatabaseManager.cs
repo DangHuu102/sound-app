@@ -152,6 +152,15 @@ namespace soundapp
         public string ModeBadge => IsAiMode ? "AI" : "";
     }
 
+    public class CustomEqPresetItem
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string GainsCsv { get; set; } = "";
+        public float PreAmpDb { get; set; }
+        public float StereoWidth { get; set; } = 1.0f;
+    }
+
     public class InsightBarItem
     {
         public int Rank { get; set; }
@@ -265,6 +274,15 @@ namespace soundapp
                             Query TEXT NOT NULL,
                             IsAiMode INTEGER NOT NULL DEFAULT 0,
                             UpdatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS CustomEqPresets (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            UserId INTEGER NOT NULL DEFAULT 0,
+                            Name TEXT NOT NULL,
+                            GainsCsv TEXT NOT NULL,
+                            PreAmpDb REAL NOT NULL DEFAULT 0,
+                            StereoWidth REAL NOT NULL DEFAULT 1,
+                            CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
                         );");
 
                     // Cố gắng thêm cột nếu bảng đã tồn tại từ bản cũ
@@ -623,6 +641,7 @@ namespace soundapp
                 connection.Execute("DELETE FROM UserTasteSignals WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM LocalFolders WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM SearchHistory WHERE UserId = @Id", new { Id = userId }, tran);
+                connection.Execute("DELETE FROM CustomEqPresets WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM Users WHERE Id = @Id", new { Id = userId }, tran);
                 tran.Commit();
                 return true;
@@ -1388,6 +1407,72 @@ namespace soundapp
                 InitializeDatabase();
                 using var connection = new SqliteConnection(GetConnectionString());
                 connection.Execute("DELETE FROM SearchHistory WHERE UserId = @Uid", new { Uid = CurrentUserId });
+            }
+            catch { }
+        }
+
+        // =====================================================================
+        // CUSTOM USER EQ PRESETS (PER-USER SAVED SOUND PROFILES)
+        // =====================================================================
+        public static List<CustomEqPresetItem> GetCustomEqPresets()
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.Query<CustomEqPresetItem>(
+                    "SELECT Id, Name, GainsCsv, PreAmpDb, StereoWidth FROM CustomEqPresets WHERE UserId = @Uid ORDER BY CreatedAt DESC",
+                    new { Uid = CurrentUserId }).ToList();
+            }
+            catch { return new List<CustomEqPresetItem>(); }
+        }
+
+        public static (bool Ok, string Message) SaveCustomEqPreset(string name, float[] gainsDb, float preAmpDb, float stereoWidth)
+        {
+            string clean = (name ?? "").Trim();
+            if (clean.Length < 1 || clean.Length > 36)
+                return (false, "Tên cấu hình EQ phải từ 1 đến 36 ký tự.");
+            if (gainsDb == null || gainsDb.Length != 10)
+                return (false, "Dữ liệu 10 dải tần EQ không hợp lệ.");
+
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                string csv = string.Join(",", gainsDb.Select(g => Math.Clamp(g, -12f, 12f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
+                int uid = CurrentUserId;
+
+                int existingId = connection.QueryFirstOrDefault<int>(
+                    "SELECT Id FROM CustomEqPresets WHERE UserId = @Uid AND LOWER(Name) = LOWER(@Name) LIMIT 1",
+                    new { Uid = uid, Name = clean });
+
+                if (existingId > 0)
+                {
+                    connection.Execute(
+                        "UPDATE CustomEqPresets SET GainsCsv = @Csv, PreAmpDb = @Pre, StereoWidth = @Width WHERE Id = @Id",
+                        new { Csv = csv, Pre = preAmpDb, Width = stereoWidth, Id = existingId });
+                    return (true, $"Đã cập nhật cấu hình EQ cá nhân '{clean}'!");
+                }
+
+                connection.Execute(
+                    "INSERT INTO CustomEqPresets (UserId, Name, GainsCsv, PreAmpDb, StereoWidth) VALUES (@Uid, @Name, @Csv, @Pre, @Width)",
+                    new { Uid = uid, Name = clean, Csv = csv, Pre = preAmpDb, Width = stereoWidth });
+                return (true, $"Đã lưu cấu hình EQ cá nhân '{clean}'!");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Lỗi lưu cấu hình EQ: {ex.Message}");
+            }
+        }
+
+        public static void DeleteCustomEqPreset(int presetId)
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM CustomEqPresets WHERE Id = @Id AND UserId = @Uid",
+                    new { Id = presetId, Uid = CurrentUserId });
             }
             catch { }
         }

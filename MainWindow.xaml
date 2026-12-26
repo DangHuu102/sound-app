@@ -421,7 +421,7 @@
                                    Foreground="#F8FAFC" VerticalAlignment="Center"/>
                         <Border Background="#1D38BDF8" BorderBrush="#4438BDF8" BorderThickness="1"
                                 CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="3.0" FontSize="9.5" FontWeight="Bold"
+                            <TextBlock Text="3.2" FontSize="9.5" FontWeight="Bold"
                                        FontFamily="Cascadia Mono, Consolas, Segoe UI"
                                        Foreground="#38BDF8"/>
                         </Border>
@@ -1513,8 +1513,10 @@
                                     <TextBlock x:Name="LyricsOffsetText" Text="0.0s" FontFamily="Cascadia Mono, Consolas, Segoe UI"
                                                FontSize="11.5" Foreground="#38BDF8" VerticalAlignment="Center" MinWidth="42" TextAlignment="Center"/>
                                     <Button Content="+0.5s" Click="LyricsOffsetPlus_Click" Style="{StaticResource FilterChipBtn}" Height="26" Padding="8,0" FontSize="11" Margin="4,0,10,0"/>
-                                    <Button Content="Mở .lrc" Click="LoadManualLrc_Click" Style="{StaticResource SecondaryBtn}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" ToolTip="Nạp tệp lời bài hát .lrc từ máy tính"/>
-                                    <Button Content="Tải lại" Click="ReloadLyrics_Click" Style="{StaticResource SecondaryBtn}" Padding="10,4" FontSize="11.5"/>
+                                    <Button Content="Mở .lrc" Click="LoadManualLrc_Click" Style="{StaticResource SecondaryBtn}" Padding="9,4" FontSize="11.5" Margin="0,0,5,0" ToolTip="Nạp tệp lời bài hát .lrc từ máy tính"/>
+                                    <Button Content="Lưu .lrc" Click="SaveLyricsLrc_Click" Style="{StaticResource SecondaryBtn}" Padding="9,4" FontSize="11.5" Margin="0,0,5,0" ToolTip="Xuất lời bài hát hiện tại thành tệp .lrc"/>
+                                    <Button Content="Sao chép" Click="CopyLyrics_Click" Style="{StaticResource SecondaryBtn}" Padding="9,4" FontSize="11.5" Margin="0,0,5,0" ToolTip="Sao chép toàn bộ lời bài hát"/>
+                                    <Button Content="Tải lại" Click="ReloadLyrics_Click" Style="{StaticResource SecondaryBtn}" Padding="9,4" FontSize="11.5"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -1708,11 +1710,19 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Inline Playlist Search Box -->
+                            <!-- Inline Playlist Search + Sort Controls -->
                             <Grid Grid.Row="1" Margin="22,0,22,10">
-                                <TextBox x:Name="PlaylistFilterBox" Style="{StaticResource ModernTextBox}"
-                                         Height="32" FontSize="12" Padding="12,0"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="PlaylistFilterBox" Grid.Column="0" Style="{StaticResource ModernTextBox}"
+                                         Height="32" FontSize="12" Padding="12,0" Margin="0,0,8,0"
                                          Tag="Tìm bài hát trong danh sách này..." TextChanged="PlaylistFilterBox_TextChanged"/>
+                                <Button x:Name="PlaylistSortBtn" Grid.Column="1" Content="Sắp xếp: Mặc định"
+                                        Click="CyclePlaylistSort_Click" Style="{StaticResource SecondaryBtn}"
+                                        Height="32" Padding="11,0" FontSize="11.5"
+                                        ToolTip="Đổi thứ tự sắp xếp: Mặc định → Tên A–Z → Nghệ sĩ A–Z"/>
                             </Grid>
 
                             <Grid Grid.Row="2" Margin="22,0,22,16">
@@ -1900,21 +1910,30 @@
 
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <CheckBox x:Name="EqEnabledCheckBox" Content="Bật Equalizer DSP" IsChecked="True"
-                                              Checked="EqEnabledCheckBox_Changed" Unchecked="EqEnabledCheckBox_Changed" Margin="0,0,12,0"/>
-                                    <Button Content="Đặt lại 0 dB" Click="ResetEqBtn_Click" Style="{StaticResource SecondaryBtn}" Padding="12,6" FontSize="12"/>
+                                              Checked="EqEnabledCheckBox_Changed" Unchecked="EqEnabledCheckBox_Changed" Margin="0,0,10,0"/>
+                                    <Button Content="+ Lưu EQ cá nhân" Click="SaveCustomEqBtn_Click" Style="{StaticResource PrimaryBtn}" Padding="11,6" FontSize="11.5" Margin="0,0,7,0"
+                                            ToolTip="Lưu cấu hình 10 dải tần + Pre-Amp + M/S hiện tại thành Preset riêng của bạn"/>
+                                    <Button Content="Đặt lại 0 dB" Click="ResetEqBtn_Click" Style="{StaticResource SecondaryBtn}" Padding="11,6" FontSize="11.5"/>
                                 </StackPanel>
                             </Grid>
 
                             <!-- Signal Path Telemetry Strip -->
                             <Border Background="#121726" BorderBrush="#263250" BorderThickness="1" CornerRadius="12" Padding="15,11" Margin="0,0,0,16">
                                 <Grid>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="8" Height="8" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,9,0"/>
-                                        <TextBlock Text="SIGNAL PATH:" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <TextBlock x:Name="SignalPathDetailText" Text="Chờ tín hiệu âm thanh → 10-Band Biquad DSP → Soft-Clip Limiter → WASAPI"
-                                                   FontSize="12" FontFamily="Cascadia Mono, Consolas, Segoe UI" Foreground="#E2E8F0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <Border Background="#1E10B981" BorderBrush="#4434D399" BorderThickness="1" CornerRadius="6" Padding="8,2" HorizontalAlignment="Right">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Grid.Column="0" Width="8" Height="8" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                    <TextBlock Grid.Column="1" Text="SIGNAL PATH:" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="SignalPathDetailText" Grid.Column="2"
+                                               Text="Chờ tín hiệu âm thanh → 10-Band Biquad DSP → Soft-Clip Limiter → WASAPI"
+                                               FontSize="11.5" FontFamily="Cascadia Mono, Consolas, Segoe UI" Foreground="#E2E8F0"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                    <Border Grid.Column="3" Background="#1E10B981" BorderBrush="#4434D399" BorderThickness="1" CornerRadius="6" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
                                         <TextBlock x:Name="LimiterStatusText" Text="Limiter: Sẵn sàng" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399"/>
                                     </Border>
                                 </Grid>
@@ -2023,8 +2042,52 @@
                                         </StackPanel>
                                     </UniformGrid>
 
+                                    <!-- Studio Vibe FX: Real-Time Varispeed Tempo + Stereo Schroeder Reverb -->
+                                    <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,12,0,0">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,8">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="Hiệu ứng phòng thu (Tempo &amp; Stereo Reverb)" FontSize="12" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                    <Border Background="#20A855F7" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="Real-Time DSP" FontSize="9.5" FontWeight="SemiBold" Foreground="#C084FC"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <Button Content="Chuẩn 1.0x" Tag="normal" Click="ApplyStudioFxPreset_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="9,0" FontSize="10.5" Margin="0,0,5,0"/>
+                                                    <Button Content="Slowed + Reverb" Tag="slowed" Click="ApplyStudioFxPreset_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="9,0" FontSize="10.5" Margin="0,0,5,0"/>
+                                                    <Button Content="Nightcore" Tag="nightcore" Click="ApplyStudioFxPreset_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="9,0" FontSize="10.5" Margin="0,0,5,0"/>
+                                                    <Button Content="Concert Hall" Tag="hall" Click="ApplyStudioFxPreset_Click" Style="{StaticResource FilterChipBtn}" Height="24" Padding="9,0" FontSize="10.5"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <UniformGrid Columns="2">
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <Grid Margin="0,0,0,2">
+                                                        <TextBlock Text="Tốc độ phát (Varispeed Tempo)" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1"/>
+                                                        <TextBlock x:Name="PlaybackSpeedValueText" Text="1.00x (Chuẩn)" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                                                   FontSize="11" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                    <Slider x:Name="PlaybackSpeedSlider" Style="{StaticResource StudioSlider}"
+                                                            Minimum="0.75" Maximum="1.50" Value="1.0" ValueChanged="StudioFxSlider_ValueChanged"
+                                                            ToolTip="0.85x Slowed Chill • 1.00x Nguyên bản • 1.20x Nightcore"/>
+                                                </StackPanel>
+
+                                                <StackPanel Margin="12,0,0,0">
+                                                    <Grid Margin="0,0,0,2">
+                                                        <TextBlock Text="Độ vang phòng (Stereo Reverb)" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1"/>
+                                                        <TextBlock x:Name="ReverbMixValueText" Text="0% (Tắt)" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                                                   FontSize="11" Foreground="#C084FC" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                    <Slider x:Name="ReverbMixSlider" Style="{StaticResource StudioSlider}"
+                                                            Minimum="0" Maximum="0.60" Value="0" ValueChanged="StudioFxSlider_ValueChanged"
+                                                            ToolTip="Hiệu ứng không gian vang Stereo 4-Comb + 2-Allpass"/>
+                                                </StackPanel>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+
                                     <!-- Loudness Normalization (Auto-Leveling RMS -14 dBFS) -->
-                                    <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,12,0,0">
+                                    <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,10,0,0">
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal">

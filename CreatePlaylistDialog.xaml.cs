@@ -9,7 +9,21 @@ namespace soundapp
     public partial class CreatePlaylistDialog : Window
     {
         private readonly string? _originalName;
+        private bool _skipPlaylistDuplicateCheck = false;
         public string PlaylistName { get; private set; } = "";
+
+        public void ConfigureAsPrompt(string title, string subtitle, string fieldLabel, string placeholder, string confirmText, string? defaultText = null)
+        {
+            _skipPlaylistDuplicateCheck = true;
+            Title = title;
+            DialogTitleText.Text = title;
+            DialogSubtitleText.Text = subtitle;
+            FieldLabelText.Text = fieldLabel;
+            NameBox.Tag = placeholder;
+            ConfirmBtn.Content = confirmText;
+            if (!string.IsNullOrWhiteSpace(defaultText))
+                NameBox.Text = defaultText;
+        }
 
         public CreatePlaylistDialog(string? existingName = null)
         {
@@ -70,7 +84,7 @@ namespace soundapp
             bool isSameAsOriginal = !string.IsNullOrWhiteSpace(_originalName) &&
                                     string.Equals(trimmed, _originalName, StringComparison.OrdinalIgnoreCase);
 
-            if (!isSameAsOriginal && DatabaseManager.PlaylistExists(trimmed))
+            if (!_skipPlaylistDuplicateCheck && !isSameAsOriginal && DatabaseManager.PlaylistExists(trimmed))
             {
                 ErrorText.Text = $"Playlist '{trimmed}' đã tồn tại. Hãy chọn một tên khác.";
                 ErrorText.Visibility = Visibility.Visible;

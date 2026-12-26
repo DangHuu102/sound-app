@@ -36,6 +36,7 @@ namespace soundapp
         private IWavePlayer? _waveOut;
         private MMDevice? _activeWasapiDevice;
         private MediaFoundationReader? _mfReader;
+        private VarispeedSampleProvider? _varispeedProvider;
         private AudioDspPipeline? _dspPipeline;
 
         private readonly YoutubeClient _youtube = new();
@@ -82,7 +83,10 @@ namespace soundapp
         private float _preAmpDb = 0f;
         private float _stereoWidth = 1.0f;
         private float _balance = 0f;
+        private float _playbackSpeed = 1.0f;
+        private float _reverbMix = 0.0f;
         private bool _loudnessNormEnabled = false;
+        private int _playlistSortMode = 0; // 0 = Mặc định, 1 = Tên A-Z, 2 = Nghệ sĩ A-Z
 
         // A-B Section Loop & Gapless Next-Track Stream Preloader
         private TimeSpan? _abLoopStart;
@@ -270,25 +274,7 @@ namespace soundapp
 
         private void BuildAudioLabEqControls()
         {
-            EqPresetsHost.Children.Clear();
-            _eqPresetButtons.Clear();
-            var chipStyle = (Style)Application.Current.FindResource("FilterChipBtn");
-
-            foreach (var preset in AudioDspPipeline.Presets)
-            {
-                var btn = new Button
-                {
-                    Content = preset.Name,
-                    Style = chipStyle,
-                    Tag = preset.Key == _activeEqPresetKey ? "active" : null,
-                    ToolTip = preset.Description,
-                    Margin = new Thickness(0, 0, 8, 8)
-                };
-                string key = preset.Key;
-                btn.Click += (_, _) => ApplyEqPreset(key, savePref: true);
-                _eqPresetButtons[key] = btn;
-                EqPresetsHost.Children.Add(btn);
-            }
+            RebuildEqPresetChips();
 
             EqBandsHost.Children.Clear();
             var sliderStyle = (Style)Application.Current.FindResource("VerticalEqSlider");
@@ -351,6 +337,120 @@ namespace soundapp
             }
         }
 
+        private void RebuildEqPresetChips()
+        {
+            if (EqPresetsHost == null) return;
+            EqPresetsHost.Children.Clear();
+            _eqPresetButtons.Clear();
+            var chipStyle = (Style)Application.Current.FindResource("FilterChipBtn");
+
+            foreach (var preset in AudioDspPipeline.Presets)
+            {
+                var btn = new Button
+                {
+                    Content = preset.Name,
+                    Style = chipStyle,
+                    Tag = string.Equals(preset.Key, _activeEqPresetKey, StringComparison.OrdinalIgnoreCase) ? "active" : null,
+                    ToolTip = preset.Description,
+                    Margin = new Thickness(0, 0, 8, 8)
+                };
+                string key = preset.Key;
+                btn.Click += (_, _) => ApplyEqPreset(key, savePref: true);
+                _eqPresetButtons[key] = btn;
+                EqPresetsHost.Children.Add(btn);
+            }
+
+            // Cấu hình EQ cá nhân do người dùng tự lưu (tách biệt theo từng tài khoản)
+            var customPresets = DatabaseManager.GetCustomEqPresets();
+            foreach (var cp in customPresets)
+            {
+                string customKey = $"user_{cp.Id}";
+                var btn = new Button
+                {
+                    Content = $"★ {cp.Name}",
+                    Style = chipStyle,
+                    Tag = string.Equals(customKey, _activeEqPresetKey, StringComparison.OrdinalIgnoreCase) ? "active" : null,
+                    ToolTip = $"Cấu hình cá nhân '{cp.Name}' (Pre-Amp {cp.PreAmpDb:+0.0;-0.0} dB, M/S {(int)Math.Round(cp.StereoWidth * 100)}%) — Chuột phải để xóa",
+                    Margin = new Thickness(0, 0, 8, 8)
+                };
+                var captured = cp;
+                btn.Click += (_, _) => ApplyCustomEqPreset(captured);
+                btn.MouseRightButtonUp += (_, ev) =>
+                {
+                    ev.Handled = true;
+                    var cm = new ContextMenu();
+                    var delItem = new MenuItem { Header = $"Xóa cấu hình '{captured.Name}'" };
+                    delItem.Click += (_, _) =>
+                    {
+                        DatabaseManager.DeleteCustomEqPreset(captured.Id);
+                        if (_activeEqPresetKey == customKey) _activeEqPresetKey = "custom";
+                        RebuildEqPresetChips();
+                        ShowNotification($"Đã xóa cấu hình EQ cá nhân '{captured.Name}'.", "info");
+                    };
+                    cm.Items.Add(delItem);
+                    cm.PlacementTarget = btn;
+                    cm.Placement = PlacementMode.Bottom;
+                    cm.IsOpen = true;
+                };
+                _eqPresetButtons[customKey] = btn;
+                EqPresetsHost.Children.Add(btn);
+            }
+        }
+
+        private void ApplyCustomEqPreset(CustomEqPresetItem cp)
+        {
+            var parts = (cp.GainsCsv ?? "").Split(',');
+            if (parts.Length == 10)
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    if (float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float g))
+                        _eqGainsDb[i] = Math.Clamp(g, -12f, 12f);
+                }
+            }
+            _activeEqPresetKey = $"user_{cp.Id}";
+            _preAmpDb = Math.Clamp(cp.PreAmpDb, -6f, 6f);
+            _stereoWidth = Math.Clamp(cp.StereoWidth, 0f, 1.6f);
+
+            if (_dspPipeline != null)
+            {
+                _dspPipeline.SetAllBandGains(_eqGainsDb);
+                _dspPipeline.PreAmpDb = _preAmpDb;
+                _dspPipeline.StereoWidth = _stereoWidth;
+            }
+            SyncSpatialUiFromState();
+            SyncEqUiFromState();
+            SaveEqPrefs();
+            DatabaseManager.SetUserPref("preamp", _preAmpDb.ToString("0.0", CultureInfo.InvariantCulture));
+            DatabaseManager.SetUserPref("width", _stereoWidth.ToString("0.00", CultureInfo.InvariantCulture));
+            ShowNotification($"Đã nạp cấu hình EQ cá nhân '★ {cp.Name}'!", "info");
+        }
+
+        private void SaveCustomEqBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new CreatePlaylistDialog { Owner = this };
+            dlg.ConfigureAsPrompt(
+                "Lưu cấu hình EQ cá nhân",
+                "Lưu toàn bộ 10 dải tần EQ + Pre-Amp + Độ rộng không gian hiện tại",
+                "Tên cấu hình âm thanh",
+                "VD: Tai nghe Sony XM5, Loa phòng ngủ, EDM Bass...",
+                "Lưu cấu hình");
+
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.PlaylistName))
+            {
+                var res = DatabaseManager.SaveCustomEqPreset(dlg.PlaylistName, _eqGainsDb, _preAmpDb, _stereoWidth);
+                if (res.Ok)
+                {
+                    var latest = DatabaseManager.GetCustomEqPresets()
+                        .FirstOrDefault(p => string.Equals(p.Name, dlg.PlaylistName.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (latest != null) _activeEqPresetKey = $"user_{latest.Id}";
+                    RebuildEqPresetChips();
+                    SaveEqPrefs();
+                }
+                ShowNotification(res.Message, res.Ok ? "info" : "warning");
+            }
+        }
+
         private void LoadPersistedAudioPrefs()
         {
             if (float.TryParse(DatabaseManager.GetUserPref("volume", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedVol))
@@ -403,6 +503,10 @@ namespace soundapp
                 _stereoWidth = Math.Clamp(savedWidth, 0f, 1.6f);
             if (float.TryParse(DatabaseManager.GetUserPref("balance", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedBal))
                 _balance = Math.Clamp(savedBal, -1f, 1f);
+            if (float.TryParse(DatabaseManager.GetUserPref("speed", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedSpd))
+                _playbackSpeed = Math.Clamp(savedSpd, 0.75f, 1.50f);
+            if (float.TryParse(DatabaseManager.GetUserPref("reverb", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedRev))
+                _reverbMix = Math.Clamp(savedRev, 0f, 0.60f);
             _loudnessNormEnabled = string.Equals(DatabaseManager.GetUserPref("loudnorm", "false"), "true", StringComparison.OrdinalIgnoreCase);
 
             SyncSpatialUiFromState();
@@ -420,9 +524,61 @@ namespace soundapp
             PreAmpSlider.Value = _preAmpDb;
             StereoWidthSlider.Value = _stereoWidth;
             BalanceSlider.Value = _balance;
+            if (PlaybackSpeedSlider != null) PlaybackSpeedSlider.Value = _playbackSpeed;
+            if (ReverbMixSlider != null) ReverbMixSlider.Value = _reverbMix;
             if (LoudnessNormCheckBox != null) LoudnessNormCheckBox.IsChecked = _loudnessNormEnabled;
             UpdateSpatialLabels();
             _isUpdatingSpatialUi = false;
+        }
+
+        private void StudioFxSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingSpatialUi || PlaybackSpeedSlider == null || ReverbMixSlider == null) return;
+            _playbackSpeed = (float)Math.Clamp(PlaybackSpeedSlider.Value, 0.75, 1.50);
+            _reverbMix = (float)Math.Clamp(ReverbMixSlider.Value, 0.0, 0.60);
+
+            if (_varispeedProvider != null) _varispeedProvider.Speed = _playbackSpeed;
+            if (_dspPipeline != null) _dspPipeline.ReverbMix = _reverbMix;
+
+            UpdateSpatialLabels();
+            UpdateSignalPathDisplay();
+            DatabaseManager.SetUserPref("speed", _playbackSpeed.ToString("0.00", CultureInfo.InvariantCulture));
+            DatabaseManager.SetUserPref("reverb", _reverbMix.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+
+        private void ApplyStudioFxPreset_Click(object sender, RoutedEventArgs e)
+        {
+            string mode = (sender as FrameworkElement)?.Tag?.ToString() ?? "normal";
+            switch (mode)
+            {
+                case "slowed":
+                    _playbackSpeed = 0.85f;
+                    _reverbMix = 0.28f;
+                    ShowNotification("Đã bật hiệu ứng Slowed + Reverb (0.85x + Vang phòng 28%)!", "info");
+                    break;
+                case "nightcore":
+                    _playbackSpeed = 1.20f;
+                    _reverbMix = 0.0f;
+                    ShowNotification("Đã bật hiệu ứng Nightcore / Sped-Up (1.20x)!", "info");
+                    break;
+                case "hall":
+                    _playbackSpeed = 1.00f;
+                    _reverbMix = 0.38f;
+                    ShowNotification("Đã bật không gian Concert Hall (Stereo Reverb 38%)!", "info");
+                    break;
+                default:
+                    _playbackSpeed = 1.00f;
+                    _reverbMix = 0.0f;
+                    ShowNotification("Đã khôi phục tốc độ chuẩn 1.00x (tắt Reverb).", "info");
+                    break;
+            }
+
+            if (_varispeedProvider != null) _varispeedProvider.Speed = _playbackSpeed;
+            if (_dspPipeline != null) _dspPipeline.ReverbMix = _reverbMix;
+            SyncSpatialUiFromState();
+            UpdateSignalPathDisplay();
+            DatabaseManager.SetUserPref("speed", _playbackSpeed.ToString("0.00", CultureInfo.InvariantCulture));
+            DatabaseManager.SetUserPref("reverb", _reverbMix.ToString("0.00", CultureInfo.InvariantCulture));
         }
 
         private void UpdateSpatialLabels()
@@ -441,6 +597,20 @@ namespace soundapp
             {
                 int bpct = (int)Math.Round(_balance * 100);
                 BalanceValueText.Text = Math.Abs(bpct) <= 2 ? "Giữa (0)" : (bpct < 0 ? $"Trái {Math.Abs(bpct)}%" : $"Phải {bpct}%");
+            }
+
+            if (PlaybackSpeedValueText != null)
+            {
+                string tag = MathF.Abs(_playbackSpeed - 1f) < 0.015f
+                    ? "Chuẩn"
+                    : (_playbackSpeed < 1f ? "Slowed" : "Sped-Up");
+                PlaybackSpeedValueText.Text = $"{_playbackSpeed:0.00}x ({tag})";
+            }
+
+            if (ReverbMixValueText != null)
+            {
+                int rpct = (int)Math.Round(_reverbMix * 100);
+                ReverbMixValueText.Text = rpct <= 1 ? "0% (Tắt)" : $"{rpct}% (Hall)";
             }
 
             if (LoudnessGainText != null)
@@ -737,17 +907,24 @@ namespace soundapp
             _preAmpDb = 0f;
             _stereoWidth = 1.0f;
             _balance = 0f;
+            _playbackSpeed = 1.0f;
+            _reverbMix = 0f;
+            if (_varispeedProvider != null) _varispeedProvider.Speed = 1.0f;
             if (_dspPipeline != null)
             {
                 _dspPipeline.PreAmpDb = 0f;
                 _dspPipeline.StereoWidth = 1.0f;
                 _dspPipeline.Balance = 0f;
+                _dspPipeline.ReverbMix = 0f;
             }
             SyncSpatialUiFromState();
+            UpdateSignalPathDisplay();
             DatabaseManager.SetUserPref("preamp", "0.0");
             DatabaseManager.SetUserPref("width", "1.00");
             DatabaseManager.SetUserPref("balance", "0.00");
-            ShowNotification("Đã đặt lại không gian âm thanh về chuẩn tự nhiên.", "info");
+            DatabaseManager.SetUserPref("speed", "1.00");
+            DatabaseManager.SetUserPref("reverb", "0.00");
+            ShowNotification("Đã đặt lại không gian âm thanh, tốc độ & vang phòng về chuẩn nguyên bản.", "info");
         }
 
         private void SaveEqPrefs()
@@ -791,11 +968,13 @@ namespace soundapp
             foreach (var kv in _eqPresetButtons)
                 kv.Value.Tag = string.Equals(kv.Key, _activeEqPresetKey, StringComparison.OrdinalIgnoreCase) ? "active" : null;
 
+            string activePresetDisplayName = _eqPresetButtons.TryGetValue(_activeEqPresetKey, out var activeBtn) && activeBtn.Content is string lbl
+                ? lbl
+                : (AudioDspPipeline.Presets.FirstOrDefault(p => p.Key == _activeEqPresetKey)?.Name ?? "Tùy chỉnh");
+
             string presetLabel = !_eqEnabled
                 ? "EQ: Tắt"
-                : (_activeEqPresetKey == "custom"
-                    ? "EQ: Tùy chỉnh"
-                    : "EQ: " + (AudioDspPipeline.Presets.FirstOrDefault(p => p.Key == _activeEqPresetKey)?.Name ?? "Chuẩn"));
+                : (_activeEqPresetKey == "custom" ? "EQ: Tùy chỉnh" : "EQ: " + activePresetDisplayName);
 
             if (QuickEqBadgeText != null)
                 QuickEqBadgeText.Text = presetLabel;
@@ -840,6 +1019,9 @@ namespace soundapp
                 : "Direct";
 
             string normTag = _loudnessNormEnabled ? " → Loudness -14dB" : "";
+            string fxTag = "";
+            if (MathF.Abs(_playbackSpeed - 1f) >= 0.015f) fxTag += $" → {_playbackSpeed:0.00}x";
+            if (_reverbMix > 0.01f) fxTag += $" → Reverb {(int)Math.Round(_reverbMix * 100)}%";
             if (_mfReader != null)
             {
                 int khz = _mfReader.WaveFormat.SampleRate;
@@ -847,13 +1029,15 @@ namespace soundapp
                 string chText = _mfReader.WaveFormat.Channels == 2 ? "Stereo" : $"{_mfReader.WaveFormat.Channels}ch";
                 string outEngine = _waveOut is WasapiPlayer ? "WASAPI" : "WaveOut";
 
-                SignalPathText.Text = $"{_currentCodecLabel} • {rateText}";
-                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}) → 10-Band EQ [{eqShort}]{normTag} → Limiter → {outEngine}";
+                SignalPathText.Text = MathF.Abs(_playbackSpeed - 1f) >= 0.015f
+                    ? $"{_currentCodecLabel} • {_playbackSpeed:0.00}x"
+                    : $"{_currentCodecLabel} • {rateText}";
+                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}){fxTag} → 10-Band EQ [{eqShort}]{normTag} → Limiter → {outEngine}";
             }
             else
             {
                 SignalPathText.Text = "DSP 32-bit";
-                SignalPathDetailText.Text = $"Sẵn sàng → 10-Band Biquad EQ [{eqShort}]{normTag} → Soft-Clip Limiter → WASAPI";
+                SignalPathDetailText.Text = $"Sẵn sàng{fxTag} → 10-Band Biquad EQ [{eqShort}]{normTag} → Soft-Clip Limiter → WASAPI";
             }
         }
 
@@ -1227,6 +1411,67 @@ namespace soundapp
         }
 
         private void ReloadLyrics_Click(object sender, RoutedEventArgs e) => LoadLyricsForCurrentTrack(forceReload: true);
+
+        private void CopyLyrics_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentLyrics == null || _currentLyrics.Count == 0)
+            {
+                ShowNotification("Hiện chưa có lời bài hát để sao chép.", "warning");
+                return;
+            }
+            try
+            {
+                string text = string.Join(Environment.NewLine, _currentLyrics.Select(l => l.Text));
+                Clipboard.SetText(text);
+                ShowNotification($"Đã sao chép {_currentLyrics.Count} dòng lời bài hát vào bộ nhớ tạm!", "info");
+            }
+            catch { }
+        }
+
+        private void SaveLyricsLrc_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentLyrics == null || _currentLyrics.Count == 0)
+            {
+                ShowNotification("Hiện chưa có lời bài hát để xuất tệp .lrc.", "warning");
+                return;
+            }
+
+            string safeTitle = string.Join("_", _currentSongTitle.Split(Path.GetInvalidFileNameChars()));
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Lưu lời bài hát (.lrc)",
+                Filter = "Tệp lời đồng bộ LRC (*.lrc)|*.lrc|Văn bản thuần (*.txt)|*.txt",
+                FileName = safeTitle + ".lrc"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                try
+                {
+                    var sb = new System.Text.StringBuilder();
+                    sb.AppendLine($"[ti:{_currentSongTitle}]");
+                    sb.AppendLine($"[ar:{_currentArtistName}]");
+                    sb.AppendLine("[by:Sound Studio 3.2]");
+                    foreach (var line in _currentLyrics)
+                    {
+                        if (line.HasTimestamp)
+                        {
+                            int totalMin = (int)line.Timestamp.TotalMinutes;
+                            sb.AppendLine($"[{totalMin:00}:{line.Timestamp.Seconds:00}.{line.Timestamp.Milliseconds / 10:00}]{line.Text}");
+                        }
+                        else
+                        {
+                            sb.AppendLine(line.Text);
+                        }
+                    }
+                    File.WriteAllText(dlg.FileName, sb.ToString(), System.Text.Encoding.UTF8);
+                    ShowNotification($"Đã lưu tệp lời '{Path.GetFileName(dlg.FileName)}' thành công!", "info");
+                }
+                catch (Exception ex)
+                {
+                    ShowNotification($"Lỗi lưu tệp lời: {ex.Message}", "error");
+                }
+            }
+        }
 
         private void LoadManualLrc_Click(object sender, RoutedEventArgs e)
         {
@@ -1932,18 +2177,39 @@ namespace soundapp
                 .ToList();
         }
 
-        private void PlaylistFilterBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void PlaylistFilterBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyPlaylistFilterAndSort();
+
+        private void CyclePlaylistSort_Click(object sender, RoutedEventArgs e)
         {
-            string q = PlaylistFilterBox.Text?.Trim() ?? "";
-            if (string.IsNullOrEmpty(q))
+            _playlistSortMode = (_playlistSortMode + 1) % 3;
+            if (PlaylistSortBtn != null)
             {
-                PlaylistTracksList.ItemsSource = _activePlaylistRows;
-                return;
+                PlaylistSortBtn.Content = _playlistSortMode switch
+                {
+                    1 => "Sắp xếp: Tên A–Z",
+                    2 => "Sắp xếp: Nghệ sĩ A–Z",
+                    _ => "Sắp xếp: Mặc định"
+                };
             }
-            PlaylistTracksList.ItemsSource = _activePlaylistRows
-                .Where(r => r.SongTitle.Contains(q, StringComparison.OrdinalIgnoreCase)
-                         || r.ArtistName.Contains(q, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            ApplyPlaylistFilterAndSort();
+        }
+
+        private void ApplyPlaylistFilterAndSort()
+        {
+            string q = PlaylistFilterBox?.Text?.Trim() ?? "";
+            IEnumerable<DisplayTrackRow> seq = _activePlaylistRows;
+            if (!string.IsNullOrEmpty(q))
+            {
+                seq = seq.Where(r => r.SongTitle.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                  || r.ArtistName.Contains(q, StringComparison.OrdinalIgnoreCase));
+            }
+            seq = _playlistSortMode switch
+            {
+                1 => seq.OrderBy(r => r.SongTitle, StringComparer.OrdinalIgnoreCase),
+                2 => seq.OrderBy(r => r.ArtistName, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.SongTitle, StringComparer.OrdinalIgnoreCase),
+                _ => seq
+            };
+            PlaylistTracksList.ItemsSource = seq.ToList();
         }
 
         private void LocalFilterBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -2099,6 +2365,7 @@ namespace soundapp
             AiSummaryBanner.Visibility = Visibility.Collapsed;
 
             UpdateFavoriteButtonState();
+            RebuildEqPresetChips();
             RefreshLibraryList();
             RefreshLocalVault();
             LoadHistory();
@@ -2398,16 +2665,18 @@ namespace soundapp
                 StopAudio();
                 _isManualStop = false;
                 _mfReader = readyReader;
+                _varispeedProvider = new VarispeedSampleProvider(_mfReader.ToSampleProvider(), _playbackSpeed);
 
                 _dspPipeline = new AudioDspPipeline(
-                    _mfReader.ToSampleProvider(),
+                    _varispeedProvider,
                     _eqGainsDb,
                     _eqEnabled,
                     _isAppMuted ? 0f : _appVolume,
                     _preAmpDb,
                     _stereoWidth,
                     _balance,
-                    _loudnessNormEnabled);
+                    _loudnessNormEnabled,
+                    _reverbMix);
 
                 // Ưu tiên phát qua WasapiPlayer (zero-copy + MMCSS) đúng thiết bị loa/tai nghe đã chọn; tự fallback WaveOut nếu cần
                 IWavePlayer? player = null;
@@ -2640,6 +2909,7 @@ namespace soundapp
                 try { _mfReader.Dispose(); } catch { }
                 _mfReader = null;
             }
+            _varispeedProvider = null;
             _dspPipeline = null;
 
             if (SeekSlider != null)
@@ -2791,6 +3061,7 @@ namespace soundapp
                 if (total <= 0) return;
 
                 double clamped = Math.Clamp(targetSeconds, 0, Math.Max(0, total - 0.35));
+                _varispeedProvider?.ResetBuffer();
                 _dspPipeline?.TriggerAntiClickFadeIn();
                 _mfReader.CurrentTime = TimeSpan.FromSeconds(clamped);
                 CurrentTimeText.Text = FormatTime(_mfReader.CurrentTime);
@@ -4367,7 +4638,7 @@ namespace soundapp
             }
             _activePlaylistRows = rows;
             PlaylistFilterBox.Text = "";
-            PlaylistTracksList.ItemsSource = _activePlaylistRows;
+            ApplyPlaylistFilterAndSort();
 
             int count = _activePlaylistRows.Count;
             string ownerLabel = App.CurrentUser != null ? App.CurrentUser.DisplayName : "Khách";

@@ -43,7 +43,7 @@
                 </Button>
             </Grid>
 
-            <TextBlock Text="Tên Playlist" Foreground="{StaticResource TextSecondaryBrush}"
+            <TextBlock x:Name="FieldLabelText" Text="Tên Playlist" Foreground="{StaticResource TextSecondaryBrush}"
                        FontFamily="Segoe UI Variable Display, Segoe UI"
                        FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
 

@@ -70,12 +70,25 @@ namespace soundapp
         private volatile float _preAmpLinear = 1.0f;
         private volatile float _stereoWidth = 1.0f;  // 0.0 = Mono, 1.0 = Natural, 1.6 = Wide 3D Stage
         private volatile float _balance = 0.0f;      // -1.0 = Full Left, 0.0 = Center, +1.0 = Full Right
+        private volatile float _reverbMix = 0.0f;    // 0.0 = Dry, up to 0.65 = Lush Concert / Slowed+Reverb Hall
         private volatile bool _loudnessNormEnabled = false;
         private float _rmsSq = 0.04f;                // Khởi tạo tại mức chuẩn -14 dBFS (0.20^2)
         private volatile float _autoGain = 1.0f;
         private volatile float _peakLeft = 0f;
         private volatile float _peakRight = 0f;
         private volatile bool _limiterActive = false;
+
+        // Stereo Schroeder / Freeverb Reverb Engine (4 damped combs + 2 allpass per channel)
+        private readonly float[][] _combBufL = new float[4][];
+        private readonly float[][] _combBufR = new float[4][];
+        private readonly int[] _combIdxL = new int[4];
+        private readonly int[] _combIdxR = new int[4];
+        private readonly float[] _combFilterL = new float[4];
+        private readonly float[] _combFilterR = new float[4];
+        private readonly float[][] _allpassBufL = new float[2][];
+        private readonly float[][] _allpassBufR = new float[2][];
+        private readonly int[] _allpassIdxL = new int[2];
+        private readonly int[] _allpassIdxR = new int[2];
 
         // 35ms Anti-Click Micro-Fade Ramp (chống tiếng lộp bộp DC khi bắt đầu phát / tiếp tục / tua)
         private int _antiClickTotalFrames;
@@ -113,6 +126,12 @@ namespace soundapp
             set => _balance = Math.Clamp(value, -1f, 1f);
         }
 
+        public float ReverbMix
+        {
+            get => _reverbMix;
+            set => _reverbMix = Math.Clamp(value, 0f, 0.65f);
+        }
+
         public bool EqEnabled
         {
             get => _eqEnabled;
@@ -148,7 +167,8 @@ namespace soundapp
             float preAmpDb = 0f,
             float stereoWidth = 1.0f,
             float balance = 0f,
-            bool loudnessNormalization = false)
+            bool loudnessNormalization = false,
+            float reverbMix = 0f)
         {
             _source = source;
             _channels = Math.Max(1, source.WaveFormat.Channels);
@@ -158,6 +178,7 @@ namespace soundapp
             PreAmpDb = preAmpDb;
             StereoWidth = stereoWidth;
             Balance = balance;
+            ReverbMix = reverbMix;
             _loudnessNormEnabled = loudnessNormalization;
             _antiClickTotalFrames = Math.Max(128, (int)(_sampleRate * 0.035f)); // 35ms smooth ramp
             _antiClickPosFrames = 0;
@@ -166,8 +187,87 @@ namespace soundapp
             if (initialGainsDb != null && initialGainsDb.Length == 10)
                 Array.Copy(initialGainsDb, _bandGains, 10);
 
+            InitReverbBuffers();
             RebuildAllFilters();
             BuildHannWindowAndBins();
+        }
+
+        private void InitReverbBuffers()
+        {
+            float scale = _sampleRate / 44100f;
+            int[] baseComb = { 1557, 1617, 1491, 1422 };
+            int[] baseAp = { 225, 556 };
+            int stereoSpread = Math.Max(11, (int)(23 * scale));
+
+            for (int c = 0; c < 4; c++)
+            {
+                int lenL = Math.Max(64, (int)(baseComb[c] * scale));
+                _combBufL[c] = new float[lenL];
+                _combBufR[c] = new float[lenL + stereoSpread];
+            }
+            for (int a = 0; a < 2; a++)
+            {
+                int lenL = Math.Max(32, (int)(baseAp[a] * scale));
+                _allpassBufL[a] = new float[lenL];
+                _allpassBufR[a] = new float[lenL + stereoSpread];
+            }
+        }
+
+        private void ProcessStereoReverb(ref float l, ref float r, float mix)
+        {
+            const float feedback = 0.78f;
+            const float damp1 = 0.24f;
+            const float damp2 = 1f - damp1;
+
+            float inL = l * 0.22f;
+            float inR = r * 0.22f;
+            float outL = 0f;
+            float outR = 0f;
+
+            for (int c = 0; c < 4; c++)
+            {
+                var bufL = _combBufL[c];
+                int idxL = _combIdxL[c];
+                float delayedL = bufL[idxL];
+                float filtL = delayedL * damp2 + _combFilterL[c] * damp1;
+                if (MathF.Abs(filtL) < 1e-18f) filtL = 0f;
+                _combFilterL[c] = filtL;
+                bufL[idxL] = inL + filtL * feedback;
+                _combIdxL[c] = (idxL + 1) % bufL.Length;
+                outL += delayedL;
+
+                var bufR = _combBufR[c];
+                int idxR = _combIdxR[c];
+                float delayedR = bufR[idxR];
+                float filtR = delayedR * damp2 + _combFilterR[c] * damp1;
+                if (MathF.Abs(filtR) < 1e-18f) filtR = 0f;
+                _combFilterR[c] = filtR;
+                bufR[idxR] = inR + filtR * feedback;
+                _combIdxR[c] = (idxR + 1) % bufR.Length;
+                outR += delayedR;
+            }
+
+            for (int a = 0; a < 2; a++)
+            {
+                var apL = _allpassBufL[a];
+                int idxL = _allpassIdxL[a];
+                float bufOutL = apL[idxL];
+                apL[idxL] = outL + bufOutL * 0.5f;
+                outL = bufOutL - outL;
+                _allpassIdxL[a] = (idxL + 1) % apL.Length;
+
+                var apR = _allpassBufR[a];
+                int idxR = _allpassIdxR[a];
+                float bufOutR = apR[idxR];
+                apR[idxR] = outR + bufOutR * 0.5f;
+                outR = bufOutR - outR;
+                _allpassIdxR[a] = (idxR + 1) % apR.Length;
+            }
+
+            float dry = 1f - mix * 0.35f;
+            float wet = mix * 1.15f;
+            l = l * dry + outL * wet;
+            r = r * dry + outR * wet;
         }
 
         private void BuildHannWindowAndBins()
@@ -295,6 +395,8 @@ namespace soundapp
             int rampTotal = _antiClickTotalFrames;
             int frameStep = _channels;
             bool useNorm = _loudnessNormEnabled;
+            float revMix = _reverbMix;
+            bool useReverb = revMix > 0.005f;
             float rmsSq = _rmsSq;
             float autoGain = useNorm ? _autoGain : 1f;
             const float TargetRms = 0.20f; // ~ -14 dBFS chuẩn streaming
@@ -321,6 +423,11 @@ namespace soundapp
                                 float coeff = target < autoGain ? 0.00085f : 0.00018f;
                                 autoGain += (target - autoGain) * coeff;
                             }
+                        }
+
+                        if (useReverb)
+                        {
+                            ProcessStereoReverb(ref l, ref r, revMix);
                         }
 
                         if (needSpatial)
