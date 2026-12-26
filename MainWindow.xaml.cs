@@ -89,6 +89,7 @@ namespace soundapp
         private float _reverbMix = 0.0f;
         private bool _loudnessNormEnabled = false;
         private bool _crossfeedEnabled = false;
+        private bool _pauseOnDeviceUnplug = true;
         private string _inspectedTrackSource = "";
         private int _playlistSortMode = 0; // 0 = Mặc định, 1 = Tên A-Z, 2 = Nghệ sĩ A-Z
 
@@ -682,6 +683,7 @@ namespace soundapp
                 _reverbMix = Math.Clamp(savedRev, 0f, 0.60f);
             _loudnessNormEnabled = string.Equals(DatabaseManager.GetUserPref("loudnorm", "false"), "true", StringComparison.OrdinalIgnoreCase);
             _crossfeedEnabled = string.Equals(DatabaseManager.GetUserPref("crossfeed", "false"), "true", StringComparison.OrdinalIgnoreCase);
+            _pauseOnDeviceUnplug = !string.Equals(DatabaseManager.GetUserPref("pause_unplug", "true"), "false", StringComparison.OrdinalIgnoreCase);
 
             SyncSpatialUiFromState();
 
@@ -702,6 +704,7 @@ namespace soundapp
             if (ReverbMixSlider != null) ReverbMixSlider.Value = _reverbMix;
             if (LoudnessNormCheckBox != null) LoudnessNormCheckBox.IsChecked = _loudnessNormEnabled;
             if (CrossfeedCheckBox != null) CrossfeedCheckBox.IsChecked = _crossfeedEnabled;
+            if (PauseOnUnplugCheckBox != null) PauseOnUnplugCheckBox.IsChecked = _pauseOnDeviceUnplug;
             UpdateSpatialLabels();
             _isUpdatingSpatialUi = false;
         }
@@ -718,6 +721,18 @@ namespace soundapp
                 _crossfeedEnabled
                     ? "Đã bật Crossfeed Tai nghe (Bauer BS2B 700Hz — Giảm mỏi tai)."
                     : "Đã tắt Crossfeed Tai nghe.",
+                "info");
+        }
+
+        private void PauseOnUnplugCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSpatialUi || PauseOnUnplugCheckBox == null) return;
+            _pauseOnDeviceUnplug = PauseOnUnplugCheckBox.IsChecked == true;
+            DatabaseManager.SetUserPref("pause_unplug", _pauseOnDeviceUnplug ? "true" : "false");
+            ShowNotification(
+                _pauseOnDeviceUnplug
+                    ? "Đã bật Anti-Blast: Tự động tạm dừng khi rút tai nghe."
+                    : "Đã tắt Anti-Blast: Tự động phát tiếp ra loa ngoài khi rút tai nghe.",
                 "info");
         }
 
@@ -3579,7 +3594,7 @@ namespace soundapp
                 });
             };
 
-            _audioService.DevicesTopologyChanged += (needsRecover) =>
+            _audioService.DevicesTopologyChanged += (needsRecover, wasDeviceRemoved) =>
             {
                 Dispatcher.InvokeAsync(async () =>
                 {
@@ -3588,8 +3603,12 @@ namespace soundapp
                     {
                         bool wasPlaying = _isPlaying;
                         TimeSpan resumePos = CurrentPosition;
-                        await HotSwapAudioDeviceAsync(_soundFilePath, resumePos, wasPlaying);
-                        ShowNotification("Phát hiện thay đổi tai nghe/loa — đã tự động chuyển thiết bị phát mượt mà!", "info");
+                        bool shouldPauseAntiBlast = wasDeviceRemoved && _pauseOnDeviceUnplug;
+                        await HotSwapAudioDeviceAsync(_soundFilePath, resumePos, keepPlaying: wasPlaying && !shouldPauseAntiBlast);
+                        if (shouldPauseAntiBlast && wasPlaying)
+                            ShowNotification("Đã rút tai nghe — tự động tạm dừng phát nhạc (Anti-Blast) để tránh phát ra loa ngoài!", "warning");
+                        else
+                            ShowNotification("Phát hiện thay đổi tai nghe/loa — đã tự động chuyển thiết bị phát mượt mà!", "info");
                     }
                 });
             };
@@ -5806,17 +5825,81 @@ namespace soundapp
                 LoadDroppedAudioFiles(files);
         }
 
+        /// <summary>
+        /// Mở rộng danh sách đường dẫn kéo-thả gồm cả tệp lẻ và thư mục (quét đệ quy có giới hạn an toàn).
+        /// </summary>
+        public static List<string> ExpandDroppedAudioPaths(IEnumerable<string> paths, out List<string> droppedFolders, int maxFiles = 300)
+        {
+            var result = new List<string>();
+            droppedFolders = new List<string>();
+            if (paths == null) return result;
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var enumOpts = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true
+            };
+
+            foreach (string raw in paths)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                if (File.Exists(raw))
+                {
+                    if (SupportedMediaExtensions.Contains(Path.GetExtension(raw)) && seen.Add(raw))
+                    {
+                        result.Add(raw);
+                        if (result.Count >= maxFiles) break;
+                    }
+                }
+                else if (Directory.Exists(raw))
+                {
+                    droppedFolders.Add(raw);
+                    try
+                    {
+                        foreach (string f in Directory.EnumerateFiles(raw, "*.*", enumOpts).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                        {
+                            if (SupportedMediaExtensions.Contains(Path.GetExtension(f)) && seen.Add(f))
+                            {
+                                result.Add(f);
+                                if (result.Count >= maxFiles) break;
+                            }
+                        }
+                    }
+                    catch { }
+                    if (result.Count >= maxFiles) break;
+                }
+            }
+
+            return result;
+        }
+
         public void LoadDroppedAudioFiles(string[] files)
         {
             if (files == null || files.Length == 0) return;
 
-            var validFiles = files
-                .Where(f => File.Exists(f) && SupportedMediaExtensions.Contains(Path.GetExtension(f)))
-                .ToArray();
+            var validFiles = ExpandDroppedAudioPaths(files, out var droppedFolders);
 
-            if (validFiles.Length == 0)
+            // Nếu thả thư mục khi đang mở tab Nhạc máy, tự động ghi nhận vào Kho nhạc trên máy
+            int addedFolders = 0;
+            if (droppedFolders.Count > 0 && string.Equals(_activeStageTab, "local", StringComparison.OrdinalIgnoreCase))
             {
-                ShowNotification("Không có tệp âm thanh hợp lệ (.mp3, .flac, .wav, .m4a, .mp4).", "warning");
+                foreach (string folder in droppedFolders)
+                {
+                    if (DatabaseManager.AddLocalFolder(folder))
+                        addedFolders++;
+                }
+                if (addedFolders > 0)
+                    RefreshLocalVault();
+            }
+
+            if (validFiles.Count == 0)
+            {
+                ShowNotification(
+                    addedFolders > 0
+                        ? $"Đã thêm {addedFolders} thư mục vào Kho nhạc máy (chưa tìm thấy tệp âm thanh hợp lệ)."
+                        : "Không có tệp âm thanh hợp lệ (.mp3, .flac, .wav, .m4a, .mp4, .aac, .ogg).",
+                    "warning");
                 return;
             }
 
@@ -5835,21 +5918,30 @@ namespace soundapp
                 if (_queueItems.Any(track => string.Equals(track.YoutubeUrl, file, StringComparison.OrdinalIgnoreCase)))
                     continue;
 
-                string itemName = Path.GetFileNameWithoutExtension(file);
-                var itemMeta = DatabaseManager.ParseMetadata(itemName);
+                var tag = LocalMetadataReader.ReadMetadata(file, includeDuration: false);
+                string fallbackName = Path.GetFileNameWithoutExtension(file);
+                var fallbackMeta = DatabaseManager.ParseMetadata(fallbackName);
+                string title = !string.IsNullOrWhiteSpace(tag.Title) ? tag.Title : fallbackMeta.SongTitle;
+                string artist = !string.IsNullOrWhiteSpace(tag.Artist)
+                    ? tag.Artist
+                    : (fallbackMeta.Artist == "Unknown Artist" ? "Nhạc trên máy" : fallbackMeta.Artist);
+
                 _queueItems.Add(new TrackItem
                 {
-                    Title = itemMeta.SongTitle,
-                    ArtistName = itemMeta.Artist == "Unknown Artist" ? "Nhạc trên máy" : itemMeta.Artist,
-                    YoutubeUrl = file
+                    Title = title,
+                    ArtistName = artist,
+                    YoutubeUrl = file,
+                    ThumbnailUrl = LocalMetadataReader.BuildLocalArtUri(file)
                 });
                 queuedCount++;
             }
 
             _ = PlayTrackAsync(firstFile);
 
-            if (validFiles.Length > 1)
-                ShowNotification($"Đang phát 1 bài và đã thêm {queuedCount} bài vào hàng chờ.", "info");
+            if (addedFolders > 0)
+                ShowNotification($"Đã thêm {addedFolders} thư mục vào Kho nhạc máy — đang phát 1 bài & xếp {queuedCount} bài vào hàng chờ!", "info");
+            else if (validFiles.Count > 1)
+                ShowNotification($"Đang phát 1 bài và đã thêm {queuedCount} bài (kèm tag/ảnh bìa) vào hàng chờ.", "info");
         }
 
         private void BrowseButton_Click(object sender, RoutedEventArgs e)
@@ -5957,7 +6049,14 @@ namespace soundapp
                         ShowNotification("Đã tải tệp âm thanh M4A gốc thành công!", "info");
                     }
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException)
+                {
+                    if (!wantsMp3 && File.Exists(savePath))
+                    {
+                        try { File.Delete(savePath); } catch { }
+                    }
+                    ShowNotification("Đã hủy tải xuống tệp âm thanh.", "warning");
+                }
                 catch (Exception ex)
                 {
                     ShowNotification($"Lỗi tải xuống: {FormatFriendlyError(ex)}", "error");
@@ -5972,6 +6071,15 @@ namespace soundapp
                     UpdateTrackActionStates();
                 }
             }
+        }
+
+        private void CancelDownloadBtn_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                _downloadCts?.Cancel();
+            }
+            catch { }
         }
 
         private void LoadYoutubeButton_Click(object sender, RoutedEventArgs e)

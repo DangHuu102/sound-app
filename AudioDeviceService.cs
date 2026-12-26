@@ -24,14 +24,16 @@ namespace soundapp
         private readonly MMDeviceNotificationClient? _notificationClient;
         private MMDevice? _currentDevice;
         private string? _selectedDeviceId;
+        private string? _lastActiveDeviceId;
         private readonly object _lock = new();
         private bool _disposed = false;
         private long _lastNotifyTick = 0;
+        private long _lastUnplugTick = 0;
 
         public event Action<string>? DeviceChanged;
         public event Action<float>? VolumeChanged;
         public event Action<bool>? MuteChanged;
-        public event Action<bool>? DevicesTopologyChanged; // bool = selectedDeviceLostOrDefaultChanged
+        public event Action<bool, bool>? DevicesTopologyChanged; // (needsPlaybackRecover, wasDeviceRemoved)
 
         public string? SelectedDeviceId => _selectedDeviceId;
 
@@ -41,20 +43,27 @@ namespace soundapp
             try
             {
                 _notificationClient = _enumerator.CreateNotificationClient();
-                _notificationClient.DeviceAdded += (_, _) => RaiseTopologyDebounced(false);
+                _notificationClient.DeviceAdded += (_, _) => RaiseTopologyDebounced(false, false);
                 _notificationClient.DeviceRemoved += (_, e) => HandleDeviceRemovedOrInactive(e.DeviceId);
                 _notificationClient.DeviceStateChanged += (_, e) =>
                 {
                     if (e.NewState != DeviceState.Active)
                         HandleDeviceRemovedOrInactive(e.DeviceId);
                     else
-                        RaiseTopologyDebounced(false);
+                        RaiseTopologyDebounced(false, false);
                 };
                 _notificationClient.DefaultDeviceChanged += (_, e) =>
                 {
                     if (e.Flow != DataFlow.Render || e.Role != Role.Multimedia) return;
                     bool followingDefault = string.IsNullOrWhiteSpace(_selectedDeviceId);
-                    RaiseTopologyDebounced(followingDefault);
+                    // Nếu thiết bị đang phát vừa bị rút trong 1.5 giây gần đây, tránh kích hoạt lại làm mất trạng thái Anti-Blast Pause
+                    bool recentUnplug = (Environment.TickCount64 - _lastUnplugTick) < 1500;
+                    if (recentUnplug)
+                    {
+                        RaiseTopologyDebounced(false, false);
+                        return;
+                    }
+                    RaiseTopologyDebounced(followingDefault, false);
                 };
             }
             catch { }
@@ -64,18 +73,28 @@ namespace soundapp
 
         private void HandleDeviceRemovedOrInactive(string? deviceId)
         {
-            bool lostActive = !string.IsNullOrWhiteSpace(_selectedDeviceId)
+            bool lostSelected = !string.IsNullOrWhiteSpace(_selectedDeviceId)
                 && !string.IsNullOrWhiteSpace(deviceId)
                 && string.Equals(_selectedDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
 
-            if (lostActive)
+            bool lostCurrent = !string.IsNullOrWhiteSpace(_lastActiveDeviceId)
+                && !string.IsNullOrWhiteSpace(deviceId)
+                && string.Equals(_lastActiveDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+
+            bool lostActive = lostSelected || lostCurrent;
+
+            if (lostSelected)
             {
                 lock (_lock) _selectedDeviceId = null;
             }
-            RaiseTopologyDebounced(lostActive);
+            if (lostActive)
+            {
+                _lastUnplugTick = Environment.TickCount64;
+            }
+            RaiseTopologyDebounced(lostActive, wasDeviceRemoved: lostActive);
         }
 
-        private void RaiseTopologyDebounced(bool needsPlaybackRecover)
+        private void RaiseTopologyDebounced(bool needsPlaybackRecover, bool wasDeviceRemoved)
         {
             if (_disposed) return;
             long now = Environment.TickCount64;
@@ -83,7 +102,7 @@ namespace soundapp
             _lastNotifyTick = now;
 
             RefreshCurrentDevice();
-            DevicesTopologyChanged?.Invoke(needsPlaybackRecover);
+            DevicesTopologyChanged?.Invoke(needsPlaybackRecover, wasDeviceRemoved);
         }
 
         public List<AudioOutputDeviceInfo> GetActiveOutputDevices()
@@ -191,6 +210,7 @@ namespace soundapp
                     }
 
                     _currentDevice ??= _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                    _lastActiveDeviceId = _currentDevice.ID;
 
                     string friendlyName = _currentDevice.FriendlyName;
                     notifyName = friendlyName.Length > 34 ? friendlyName.Substring(0, 34) + "…" : friendlyName;
