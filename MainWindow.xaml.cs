@@ -81,6 +81,13 @@ namespace soundapp
         private float _preAmpDb = 0f;
         private float _stereoWidth = 1.0f;
         private float _balance = 0f;
+        private bool _loudnessNormEnabled = false;
+
+        // A-B Section Loop & Gapless Next-Track Stream Preloader
+        private TimeSpan? _abLoopStart;
+        private TimeSpan? _abLoopEnd;
+        private string? _prefetchedNextUrl;
+        private int _prefetchInFlight = 0;
 
         // Global Hardware Media Keys + Rich System Tray Controls + Session Resume
         private GlobalMediaKeyService? _mediaKeyService;
@@ -357,6 +364,7 @@ namespace soundapp
 
             string savedPreset = DatabaseManager.GetUserPref("eq_preset", "flat");
             string savedGains = DatabaseManager.GetUserPref("eq_gains", "");
+            bool loadedCustomGains = false;
             if (!string.IsNullOrWhiteSpace(savedGains))
             {
                 var parts = savedGains.Split(',');
@@ -368,8 +376,7 @@ namespace soundapp
                             _eqGainsDb[i] = Math.Clamp(g, -12f, 12f);
                     }
                     _activeEqPresetKey = savedPreset;
-                    SyncEqUiFromState();
-                    return;
+                    loadedCustomGains = true;
                 }
             }
 
@@ -379,9 +386,14 @@ namespace soundapp
                 _stereoWidth = Math.Clamp(savedWidth, 0f, 1.6f);
             if (float.TryParse(DatabaseManager.GetUserPref("balance", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedBal))
                 _balance = Math.Clamp(savedBal, -1f, 1f);
+            _loudnessNormEnabled = string.Equals(DatabaseManager.GetUserPref("loudnorm", "false"), "true", StringComparison.OrdinalIgnoreCase);
+
             SyncSpatialUiFromState();
 
-            ApplyEqPreset(savedPreset, savePref: false);
+            if (loadedCustomGains)
+                SyncEqUiFromState();
+            else
+                ApplyEqPreset(savedPreset, savePref: false);
         }
 
         private void SyncSpatialUiFromState()
@@ -391,6 +403,7 @@ namespace soundapp
             PreAmpSlider.Value = _preAmpDb;
             StereoWidthSlider.Value = _stereoWidth;
             BalanceSlider.Value = _balance;
+            if (LoudnessNormCheckBox != null) LoudnessNormCheckBox.IsChecked = _loudnessNormEnabled;
             UpdateSpatialLabels();
             _isUpdatingSpatialUi = false;
         }
@@ -412,6 +425,274 @@ namespace soundapp
                 int bpct = (int)Math.Round(_balance * 100);
                 BalanceValueText.Text = Math.Abs(bpct) <= 2 ? "Giữa (0)" : (bpct < 0 ? $"Trái {Math.Abs(bpct)}%" : $"Phải {bpct}%");
             }
+
+            if (LoudnessGainText != null)
+            {
+                if (!_loudnessNormEnabled)
+                {
+                    LoudnessGainText.Text = "Đang tắt";
+                    LoudnessGainText.Foreground = (Brush)Application.Current.FindResource("TextSecondaryBrush");
+                }
+                else
+                {
+                    float gDb = _dspPipeline?.CurrentAutoGainDb ?? 0f;
+                    LoudnessGainText.Text = gDb >= 0 ? $"Auto: +{gDb:0.0} dB" : $"Auto: {gDb:0.0} dB";
+                    LoudnessGainText.Foreground = new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99));
+                }
+            }
+        }
+
+        private void LoudnessNormCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSpatialUi || LoudnessNormCheckBox == null) return;
+            _loudnessNormEnabled = LoudnessNormCheckBox.IsChecked == true;
+            if (_dspPipeline != null)
+                _dspPipeline.LoudnessNormalizationEnabled = _loudnessNormEnabled;
+            UpdateSpatialLabels();
+            UpdateSignalPathDisplay();
+            DatabaseManager.SetUserPref("loudnorm", _loudnessNormEnabled ? "true" : "false");
+            ShowNotification(
+                _loudnessNormEnabled
+                    ? "Đã bật Tự động cân bằng âm lượng (RMS -14 dBFS)."
+                    : "Đã tắt Tự động cân bằng âm lượng.",
+                "info");
+        }
+
+        private void EqCurveHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateEqResponseCurve();
+
+        public void UpdateEqResponseCurve()
+        {
+            if (EqCurveHost == null || EqCurveStrokePath == null || EqCurveFillPath == null || EqCurveNodesCanvas == null)
+                return;
+
+            double w = EqCurveHost.ActualWidth > 40 ? EqCurveHost.ActualWidth : 640;
+            double h = EqCurveHost.ActualHeight > 20 ? EqCurveHost.ActualHeight : 68;
+            double padY = 9.0;
+            double midY = h * 0.5;
+            double usableH = h - 2.0 * padY;
+
+            var pts = new Point[10];
+            double colW = w / 10.0;
+            for (int i = 0; i < 10; i++)
+            {
+                float gain = _eqEnabled ? _eqGainsDb[i] : 0f;
+                double norm = (gain + 12.0) / 24.0;
+                double x = (i + 0.5) * colW;
+                double y = padY + (1.0 - norm) * usableH;
+                pts[i] = new Point(x, Math.Clamp(y, 5, h - 5));
+            }
+
+            var strokeGeo = new StreamGeometry();
+            using (var ctx = strokeGeo.Open())
+            {
+                ctx.BeginFigure(new Point(0, pts[0].Y), isFilled: false, isClosed: false);
+                ctx.LineTo(pts[0], isStroked: true, isSmoothJoin: true);
+                for (int i = 0; i < 9; i++)
+                {
+                    Point p0 = i > 0 ? pts[i - 1] : pts[i];
+                    Point p1 = pts[i];
+                    Point p2 = pts[i + 1];
+                    Point p3 = i + 2 < 10 ? pts[i + 2] : pts[i + 1];
+
+                    Point c1 = new(p1.X + (p2.X - p0.X) / 6.0, Math.Clamp(p1.Y + (p2.Y - p0.Y) / 6.0, 4, h - 4));
+                    Point c2 = new(p2.X - (p3.X - p1.X) / 6.0, Math.Clamp(p2.Y - (p3.Y - p1.Y) / 6.0, 4, h - 4));
+                    ctx.BezierTo(c1, c2, p2, isStroked: true, isSmoothJoin: true);
+                }
+                ctx.LineTo(new Point(w, pts[9].Y), isStroked: true, isSmoothJoin: true);
+            }
+            strokeGeo.Freeze();
+
+            var fillGeo = new StreamGeometry();
+            using (var ctx = fillGeo.Open())
+            {
+                ctx.BeginFigure(new Point(0, midY), isFilled: true, isClosed: true);
+                ctx.LineTo(new Point(0, pts[0].Y), isStroked: false, isSmoothJoin: false);
+                ctx.LineTo(pts[0], isStroked: false, isSmoothJoin: true);
+                for (int i = 0; i < 9; i++)
+                {
+                    Point p0 = i > 0 ? pts[i - 1] : pts[i];
+                    Point p1 = pts[i];
+                    Point p2 = pts[i + 1];
+                    Point p3 = i + 2 < 10 ? pts[i + 2] : pts[i + 1];
+
+                    Point c1 = new(p1.X + (p2.X - p0.X) / 6.0, Math.Clamp(p1.Y + (p2.Y - p0.Y) / 6.0, 4, h - 4));
+                    Point c2 = new(p2.X - (p3.X - p1.X) / 6.0, Math.Clamp(p2.Y - (p3.Y - p1.Y) / 6.0, 4, h - 4));
+                    ctx.BezierTo(c1, c2, p2, isStroked: false, isSmoothJoin: true);
+                }
+                ctx.LineTo(new Point(w, pts[9].Y), isStroked: false, isSmoothJoin: true);
+                ctx.LineTo(new Point(w, midY), isStroked: false, isSmoothJoin: false);
+            }
+            fillGeo.Freeze();
+
+            EqCurveStrokePath.Data = strokeGeo;
+            EqCurveFillPath.Data = fillGeo;
+            EqCurveStrokePath.Opacity = _eqEnabled ? 1.0 : 0.30;
+            EqCurveFillPath.Opacity = _eqEnabled ? 0.90 : 0.15;
+
+            EqCurveNodesCanvas.Children.Clear();
+            var nodeFill = new SolidColorBrush(_eqEnabled ? Color.FromRgb(0x38, 0xBD, 0xF8) : Color.FromRgb(0x64, 0x74, 0x8B));
+            var nodeStroke = new SolidColorBrush(Color.FromRgb(0x0B, 0x0F, 0x19));
+            nodeFill.Freeze();
+            nodeStroke.Freeze();
+
+            for (int i = 0; i < 10; i++)
+            {
+                var dot = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 7,
+                    Height = 7,
+                    Fill = nodeFill,
+                    Stroke = nodeStroke,
+                    StrokeThickness = 1.5
+                };
+                Canvas.SetLeft(dot, pts[i].X - 3.5);
+                Canvas.SetTop(dot, pts[i].Y - 3.5);
+                EqCurveNodesCanvas.Children.Add(dot);
+            }
+        }
+
+        // =====================================================================
+        // A-B SECTION LOOP STUDIO TOOL
+        // =====================================================================
+        private void SetPointA_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mfReader == null || TotalDuration.TotalSeconds <= 1)
+            {
+                ShowNotification("Hãy phát một bài hát để đặt điểm lặp A.", "warning");
+                return;
+            }
+            _abLoopStart = CurrentPosition;
+            if (_abLoopEnd.HasValue && _abLoopEnd.Value <= _abLoopStart.Value + TimeSpan.FromSeconds(0.8))
+                _abLoopEnd = null;
+            UpdateAbLoopUi();
+            ShowNotification($"Đã đánh dấu điểm A tại {FormatTime(_abLoopStart.Value)} — bấm 'Đặt điểm B' để bắt đầu lặp đoạn.", "info");
+        }
+
+        private void SetPointB_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mfReader == null || TotalDuration.TotalSeconds <= 1)
+            {
+                ShowNotification("Hãy phát một bài hát để đặt điểm lặp B.", "warning");
+                return;
+            }
+            TimeSpan cur = CurrentPosition;
+            if (!_abLoopStart.HasValue)
+                _abLoopStart = TimeSpan.Zero;
+            if (cur <= _abLoopStart.Value + TimeSpan.FromSeconds(0.8))
+            {
+                ShowNotification("Điểm B phải nằm sau điểm A ít nhất 1 giây.", "warning");
+                return;
+            }
+            _abLoopEnd = cur;
+            UpdateAbLoopUi();
+            CommitSeek(_abLoopStart.Value.TotalSeconds);
+            ShowNotification($"Đang lặp đoạn A-B: {FormatTime(_abLoopStart.Value)} → {FormatTime(_abLoopEnd.Value)}", "info");
+        }
+
+        private void ClearAbLoop_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_abLoopStart.HasValue && !_abLoopEnd.HasValue) return;
+            ResetAbLoop();
+            ShowNotification("Đã tắt lặp đoạn A-B.", "info");
+        }
+
+        private void ResetAbLoop()
+        {
+            _abLoopStart = null;
+            _abLoopEnd = null;
+            UpdateAbLoopUi();
+        }
+
+        private void UpdateAbLoopUi()
+        {
+            if (AbLoopStatusText == null || AbLoopConsolePill == null) return;
+
+            if (_abLoopStart.HasValue && _abLoopEnd.HasValue)
+            {
+                string range = $"{FormatTime(_abLoopStart.Value)} → {FormatTime(_abLoopEnd.Value)}";
+                AbLoopStatusText.Text = $"Đang lặp đoạn: {range}";
+                AbLoopStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+                if (SetPointABtn != null) SetPointABtn.Tag = "active";
+                if (SetPointBBtn != null) SetPointBBtn.Tag = "active";
+                AbLoopConsolePill.Visibility = Visibility.Visible;
+                if (AbLoopConsoleText != null) AbLoopConsoleText.Text = $"A-B {range} ×";
+            }
+            else if (_abLoopStart.HasValue)
+            {
+                string aStr = FormatTime(_abLoopStart.Value);
+                AbLoopStatusText.Text = $"Đã đặt A: {aStr} — Chờ bấm 'Đặt điểm B'";
+                AbLoopStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
+                if (SetPointABtn != null) SetPointABtn.Tag = "active";
+                if (SetPointBBtn != null) SetPointBBtn.Tag = null;
+                AbLoopConsolePill.Visibility = Visibility.Visible;
+                if (AbLoopConsoleText != null) AbLoopConsoleText.Text = $"A: {aStr} … ×";
+            }
+            else
+            {
+                AbLoopStatusText.Text = "Chưa đặt điểm lặp — Bấm A rồi B khi đang phát";
+                AbLoopStatusText.Foreground = (Brush)Application.Current.FindResource("TextSecondaryBrush");
+                if (SetPointABtn != null) SetPointABtn.Tag = null;
+                if (SetPointBBtn != null) SetPointBBtn.Tag = null;
+                AbLoopConsolePill.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        // =====================================================================
+        // PROACTIVE GAPLESS NEXT-TRACK YOUTUBE STREAM PRELOADER
+        // =====================================================================
+        private void TryPrefetchNextQueuedTrack()
+        {
+            if (_queueItems.Count == 0) return;
+            var next = _queueItems[0];
+            if (string.IsNullOrWhiteSpace(next.YoutubeUrl)) return;
+            if (string.Equals(_prefetchedNextUrl, next.YoutubeUrl, StringComparison.OrdinalIgnoreCase)) return;
+            if (!TryGetHttpUri(next.YoutubeUrl, out var uri) || uri == null || !IsYouTubeUrl(uri)) return;
+
+            var vid = VideoId.TryParse(next.YoutubeUrl);
+            if (!vid.HasValue) return;
+
+            // Đã có sẵn trong StreamCache -> đánh dấu sẵn sàng ngay!
+            if (!string.IsNullOrEmpty(DatabaseManager.GetValidStreamUrl(next.YoutubeUrl)))
+            {
+                _prefetchedNextUrl = next.YoutubeUrl;
+                UpdateQueueEmptyState();
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref _prefetchInFlight, 1, 0) != 0) return;
+            string urlToPrefetch = next.YoutubeUrl;
+            VideoId targetVid = vid.Value;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var manifest = await _youtube.Videos.Streams.GetManifestAsync(targetVid);
+                    IStreamInfo? info = (IStreamInfo?)manifest.GetAudioOnlyStreams()
+                        .Where(s => s.Container.Name == "mp4" || s.Container.Name == "m4a")
+                        .OrderByDescending(s => s.Bitrate)
+                        .FirstOrDefault()
+                        ?? manifest.GetMuxedStreams()
+                            .Where(s => s.Container.Name == "mp4")
+                            .OrderByDescending(s => s.Bitrate)
+                            .FirstOrDefault();
+
+                    if (info != null && !string.IsNullOrWhiteSpace(info.Url))
+                    {
+                        DatabaseManager.SaveStreamUrl(urlToPrefetch, info.Url);
+                        _ = Dispatcher.InvokeAsync(() =>
+                        {
+                            _prefetchedNextUrl = urlToPrefetch;
+                            UpdateQueueEmptyState();
+                        });
+                    }
+                }
+                catch { }
+                finally
+                {
+                    Interlocked.Exchange(ref _prefetchInFlight, 0);
+                }
+            });
         }
 
         private void SpatialDspSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -502,6 +783,7 @@ namespace soundapp
             if (QuickEqBadgeText != null)
                 QuickEqBadgeText.Text = presetLabel;
 
+            UpdateEqResponseCurve();
             UpdateSignalPathDisplay();
             _isUpdatingEqUi = false;
         }
@@ -517,6 +799,7 @@ namespace soundapp
             _dspPipeline?.SetBandGain(bandIdx, _eqGainsDb[bandIdx]);
             foreach (var kv in _eqPresetButtons) kv.Value.Tag = null;
             if (QuickEqBadgeText != null) QuickEqBadgeText.Text = _eqEnabled ? "EQ: Tùy chỉnh" : "EQ: Tắt";
+            UpdateEqResponseCurve();
             UpdateSignalPathDisplay();
             SaveEqPrefs();
         }
@@ -539,6 +822,7 @@ namespace soundapp
                 ? (AudioDspPipeline.Presets.FirstOrDefault(p => p.Key == _activeEqPresetKey)?.Name ?? "Tùy chỉnh")
                 : "Direct";
 
+            string normTag = _loudnessNormEnabled ? " → Loudness -14dB" : "";
             if (_mfReader != null)
             {
                 int khz = _mfReader.WaveFormat.SampleRate;
@@ -547,12 +831,12 @@ namespace soundapp
                 string outEngine = _waveOut is WasapiPlayer ? "WASAPI" : "WaveOut";
 
                 SignalPathText.Text = $"{_currentCodecLabel} • {rateText}";
-                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}) → 10-Band EQ [{eqShort}] → Soft-Limiter → {outEngine}";
+                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}) → 10-Band EQ [{eqShort}]{normTag} → Limiter → {outEngine}";
             }
             else
             {
                 SignalPathText.Text = "DSP 32-bit";
-                SignalPathDetailText.Text = $"Sẵn sàng → 10-Band Biquad EQ [{eqShort}] → Soft-Clip Limiter → WASAPI";
+                SignalPathDetailText.Text = $"Sẵn sàng → 10-Band Biquad EQ [{eqShort}]{normTag} → Soft-Clip Limiter → WASAPI";
             }
         }
 
@@ -606,6 +890,11 @@ namespace soundapp
                 LimiterStatusText.Foreground = _dspPipeline.LimiterEngaged
                     ? (Brush)Application.Current.FindResource("WarningBrush")
                     : new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99));
+            }
+            if (_loudnessNormEnabled && LoudnessGainText != null)
+            {
+                float gDb = _dspPipeline.CurrentAutoGainDb;
+                LoudnessGainText.Text = gDb >= 0 ? $"Auto: +{gDb:0.0} dB" : $"Auto: {gDb:0.0} dB";
             }
         }
 
@@ -667,6 +956,7 @@ namespace soundapp
             {
                 PopulateOutputDevicesComboBox();
                 _audioService?.RefreshCurrentDevice();
+                Dispatcher.InvokeAsync(UpdateEqResponseCurve, DispatcherPriority.Loaded);
             }
             else if (tabKey == "local")
             {
@@ -1882,7 +2172,8 @@ namespace soundapp
                     _isAppMuted ? 0f : _appVolume,
                     _preAmpDb,
                     _stereoWidth,
-                    _balance);
+                    _balance,
+                    _loudnessNormEnabled);
 
                 // Ưu tiên phát qua WasapiPlayer (zero-copy + MMCSS) đúng thiết bị loa/tai nghe đã chọn; tự fallback WaveOut nếu cần
                 IWavePlayer? player = null;
@@ -2156,6 +2447,19 @@ namespace soundapp
 
                     UpdateActiveLyricLine(current);
                     PlaybackPositionChanged?.Invoke(current, total);
+
+                    // Thực thi Lặp đoạn A-B êm ái (Anti-Click)
+                    if (_abLoopStart.HasValue && _abLoopEnd.HasValue && current >= _abLoopEnd.Value)
+                    {
+                        CommitSeek(_abLoopStart.Value.TotalSeconds);
+                        return;
+                    }
+
+                    // Tự động đệm trước luồng YouTube bài kế tiếp khi còn < 25s hoặc đã phát > 60% (chuyển bài gần như tức thì!)
+                    if (total.TotalSeconds > 20 && (current.TotalSeconds >= total.TotalSeconds * 0.60 || total.TotalSeconds - current.TotalSeconds <= 25))
+                    {
+                        TryPrefetchNextQueuedTrack();
+                    }
 
                     // Lưu mốc phát định kỳ mỗi ~10 giây để khôi phục ngay sau khi tắt mở lại app
                     if (++_seekTickSaveCounter >= 50)
@@ -2760,9 +3064,17 @@ namespace soundapp
 
             if (NextUpPreviewText != null)
             {
-                NextUpPreviewText.Text = count > 0
-                    ? $"Tiếp theo ({count} bài): {_queueItems[0].Title} — {_queueItems[0].DisplayArtist}"
-                    : "Chưa có bài kế tiếp trong hàng chờ";
+                if (count > 0)
+                {
+                    bool warmed = !string.IsNullOrEmpty(_prefetchedNextUrl) &&
+                                  string.Equals(_prefetchedNextUrl, _queueItems[0].YoutubeUrl, StringComparison.OrdinalIgnoreCase);
+                    string warmTag = warmed ? "  ⚡ Đã đệm trước" : "";
+                    NextUpPreviewText.Text = $"Tiếp theo ({count} bài): {_queueItems[0].Title} — {_queueItems[0].DisplayArtist}{warmTag}";
+                }
+                else
+                {
+                    NextUpPreviewText.Text = "Chưa có bài kế tiếp trong hàng chờ";
+                }
             }
         }
 
@@ -3151,6 +3463,8 @@ namespace soundapp
             Dispatcher.Invoke(() =>
             {
                 if (!IsCurrentPlayRequest(requestId, token)) return;
+                ResetAbLoop();
+                _prefetchedNextUrl = null;
                 LoadAudioBtn.IsEnabled = false;
                 YoutubeStatusText.Text = "ĐANG XỬ LÝ...";
             });

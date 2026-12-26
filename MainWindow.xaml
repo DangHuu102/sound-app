@@ -811,10 +811,25 @@
                             <Grid Margin="2,2,2,0">
                                 <TextBlock x:Name="CurrentTimeText" Text="0:00"
                                            FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11"
-                                           Foreground="#38BDF8" HorizontalAlignment="Left"/>
+                                           Foreground="#38BDF8" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <Button x:Name="AbLoopConsolePill" Visibility="Collapsed" Click="ClearAbLoop_Click"
+                                        Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        ToolTip="Đang lặp đoạn A-B — Bấm để tắt nhanh">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="{x:Type Button}">
+                                            <Border Background="#2038BDF8" BorderBrush="#6038BDF8" BorderThickness="1"
+                                                    CornerRadius="6" Padding="6,1">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock x:Name="AbLoopConsoleText" Text="A-B"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="9.5" FontWeight="Bold"
+                                               Foreground="#38BDF8"/>
+                                </Button>
                                 <TextBlock x:Name="TotalTimeText" Text="0:00"
                                            FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11"
-                                           Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right"/>
+                                           Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                         </StackPanel>
 
@@ -1838,17 +1853,59 @@
                             <TextBlock Text="Cấu hình âm thanh nhanh (Presets)" FontSize="13" FontWeight="SemiBold" Foreground="#CBD5E1" Margin="0,0,0,8"/>
                             <WrapPanel x:Name="EqPresetsHost" Margin="0,0,0,16"/>
 
-                            <!-- 10-Band Vertical Parametric Equalizer Deck -->
-                            <Border Background="#111521" BorderBrush="#212940" BorderThickness="1" CornerRadius="14" Padding="18,16" Margin="0,0,0,14">
-                                <UniformGrid x:Name="EqBandsHost" Columns="10"/>
+                            <!-- 10-Band Vertical Parametric Equalizer Deck + Live Frequency Response Curve -->
+                            <Border Background="#111521" BorderBrush="#212940" BorderThickness="1" CornerRadius="14" Padding="18,14,18,16" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <!-- Live Parametric EQ Response Spline Visualizer -->
+                                    <Border Background="#0B0F19" BorderBrush="#1C2438" BorderThickness="1" CornerRadius="10"
+                                            Height="68" Margin="0,0,0,12" ClipToBounds="True"
+                                            SizeChanged="EqCurveHost_SizeChanged"
+                                            ToolTip="Đường cong đáp tuyến tần số 10-band thời gian thực (+12 dB đến -12 dB)">
+                                        <Grid x:Name="EqCurveHost">
+                                            <!-- Gridlines (+12 / 0 / -12 dB) -->
+                                            <Border Height="1" VerticalAlignment="Top" Margin="0,12,0,0" Background="#161E31"/>
+                                            <Border Height="1" VerticalAlignment="Center" Background="#283552"/>
+                                            <Border Height="1" VerticalAlignment="Bottom" Margin="0,0,0,12" Background="#161E31"/>
+                                            <TextBlock Text="+12" FontSize="8.5" FontFamily="Cascadia Mono, Consolas" Foreground="#475569"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,0,0"/>
+                                            <TextBlock Text="0 dB" FontSize="8.5" FontFamily="Cascadia Mono, Consolas" Foreground="#64748B"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,-11,0,0"/>
+                                            <TextBlock Text="-12" FontSize="8.5" FontFamily="Cascadia Mono, Consolas" Foreground="#475569"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,2"/>
+
+                                            <Path x:Name="EqCurveFillPath" IsHitTestVisible="False">
+                                                <Path.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                        <GradientStop Color="#4438BDF8" Offset="0.0"/>
+                                                        <GradientStop Color="#226366F1" Offset="0.65"/>
+                                                        <GradientStop Color="#056366F1" Offset="1.0"/>
+                                                    </LinearGradientBrush>
+                                                </Path.Fill>
+                                            </Path>
+                                            <Path x:Name="EqCurveStrokePath" StrokeThickness="2.2" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False">
+                                                <Path.Stroke>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                        <GradientStop Color="#38BDF8" Offset="0"/>
+                                                        <GradientStop Color="#6366F1" Offset="0.55"/>
+                                                        <GradientStop Color="#A855F7" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Path.Stroke>
+                                            </Path>
+                                            <Canvas x:Name="EqCurveNodesCanvas" IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <UniformGrid x:Name="EqBandsHost" Columns="10"/>
+                                </StackPanel>
                             </Border>
 
-                            <!-- Spatial Audio Stage & Pre-Amp Console (M/S Width + L/R Balance + Pre-Amp) -->
+                            <!-- Spatial Audio Stage, Pre-Amp & Auto-Leveling Console -->
                             <Border Background="#121621" BorderBrush="#212940" BorderThickness="1" CornerRadius="14" Padding="18,14" Margin="0,0,0,16">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,10">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Không gian âm thanh (Spatial DSP &amp; Pre-Amp)" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                            <TextBlock Text="Không gian âm thanh (Spatial DSP &amp; Loudness)" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
                                             <Border Background="#1A38BDF8" CornerRadius="5" Padding="6,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock Text="Anti-Click 35ms" FontSize="9.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
                                             </Border>
@@ -1894,6 +1951,26 @@
                                                     ToolTip="Điều chỉnh cân bằng hai bên tai nghe / loa trái-phải"/>
                                         </StackPanel>
                                     </UniformGrid>
+
+                                    <!-- Loudness Normalization (Auto-Leveling RMS -14 dBFS) -->
+                                    <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,12,0,0">
+                                        <Grid>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Tự động cân bằng âm lượng (Loudness Leveler -14 dBFS)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                                    <Border Background="#1810B981" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="LoudnessGainText" Text="Đang tắt" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                                                   FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="Ổn định âm lượng giữa các bài YouTube / MP3 chênh lệch độ lớn — chống giật mình khi chuyển bài"
+                                                           FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="LoudnessNormCheckBox" IsChecked="False"
+                                                      Checked="LoudnessNormCheckBox_Changed" Unchecked="LoudnessNormCheckBox_Changed"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
                                 </StackPanel>
                             </Border>
 
@@ -1951,23 +2028,39 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Sleep Timer Card -->
+                                <!-- Sleep Timer & A-B Section Loop Card -->
                                 <Border Grid.Column="2" Background="#121621" BorderBrush="#212940" BorderThickness="1" CornerRadius="14" Padding="18,16">
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Path Data="{StaticResource IconMoon}" Width="15" Height="15" Stretch="Uniform" Fill="#818CF8" Margin="0,0,8,0"/>
-                                            <TextBlock Text="Hẹn giờ tắt nhạc" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <Path Data="{StaticResource IconMoon}" Width="14" Height="14" Stretch="Uniform" Fill="#818CF8" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Hẹn giờ tắt nhạc" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC"/>
                                         </StackPanel>
-                                        <TextBlock x:Name="SleepTimerLabStatusText" Text="Đang tắt — Chọn thời gian để nhạc tự động nhỏ dần êm ái rồi tạm dừng"
-                                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                        <TextBlock x:Name="SleepTimerLabStatusText" Text="Đang tắt — Nhạc sẽ tự động nhỏ dần êm ái rồi tạm dừng"
+                                                   FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
-                                        <UniformGrid Columns="3" Margin="-3,0,-3,0">
-                                            <Button Content="Tắt" Tag="0" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,8"/>
-                                            <Button Content="15 phút" Tag="15" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,8"/>
-                                            <Button Content="30 phút" Tag="30" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,8"/>
+                                        <UniformGrid Columns="3" Margin="-3,0,-3,12">
+                                            <Button Content="Tắt" Tag="0" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,6"/>
+                                            <Button Content="15 phút" Tag="15" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,6"/>
+                                            <Button Content="30 phút" Tag="30" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,6"/>
                                             <Button Content="45 phút" Tag="45" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,0"/>
                                             <Button Content="60 phút" Tag="60" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,0"/>
                                             <Button Content="Hết bài" Tag="-1" Click="SetSleepTimerPreset_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0,3,0"/>
+                                        </UniformGrid>
+
+                                        <Border Height="1" Background="#1E263A" Margin="0,0,0,11"/>
+
+                                        <!-- A-B Section Loop Studio Tool -->
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <Path Data="{StaticResource IconRepeat}" Width="13" Height="13" Stretch="Uniform" Fill="#38BDF8" Margin="0,0,7,0"/>
+                                            <TextBlock Text="Lặp đoạn A-B (Tập hát / Điệp khúc)" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="AbLoopStatusText" Text="Chưa đặt điểm lặp — Bấm A rồi B khi đang phát"
+                                                   FontFamily="Cascadia Mono, Consolas, Segoe UI" FontSize="11"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,9"/>
+                                        <UniformGrid Columns="3" Margin="-3,0,-3,0">
+                                            <Button x:Name="SetPointABtn" Content="Đặt điểm A" Click="SetPointA_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0"/>
+                                            <Button x:Name="SetPointBBtn" Content="Đặt điểm B" Click="SetPointB_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0"/>
+                                            <Button x:Name="ClearAbLoopBtn" Content="Tắt A-B" Click="ClearAbLoop_Click" Style="{StaticResource FilterChipBtn}" Margin="3,0"/>
                                         </UniformGrid>
                                     </StackPanel>
                                 </Border>

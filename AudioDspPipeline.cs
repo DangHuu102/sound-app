@@ -70,6 +70,9 @@ namespace soundapp
         private volatile float _preAmpLinear = 1.0f;
         private volatile float _stereoWidth = 1.0f;  // 0.0 = Mono, 1.0 = Natural, 1.6 = Wide 3D Stage
         private volatile float _balance = 0.0f;      // -1.0 = Full Left, 0.0 = Center, +1.0 = Full Right
+        private volatile bool _loudnessNormEnabled = false;
+        private float _rmsSq = 0.04f;                // Khởi tạo tại mức chuẩn -14 dBFS (0.20^2)
+        private volatile float _autoGain = 1.0f;
         private volatile float _peakLeft = 0f;
         private volatile float _peakRight = 0f;
         private volatile bool _limiterActive = false;
@@ -116,6 +119,20 @@ namespace soundapp
             set => _eqEnabled = value;
         }
 
+        public bool LoudnessNormalizationEnabled
+        {
+            get => _loudnessNormEnabled;
+            set
+            {
+                _loudnessNormEnabled = value;
+                if (!value) _autoGain = 1.0f;
+            }
+        }
+
+        public float CurrentAutoGainDb => _loudnessNormEnabled
+            ? 20f * MathF.Log10(MathF.Max(_autoGain, 1e-4f))
+            : 0f;
+
         public bool LimiterEngaged => _limiterActive;
 
         public void TriggerAntiClickFadeIn()
@@ -130,7 +147,8 @@ namespace soundapp
             float initialVolume = 1.0f,
             float preAmpDb = 0f,
             float stereoWidth = 1.0f,
-            float balance = 0f)
+            float balance = 0f,
+            bool loudnessNormalization = false)
         {
             _source = source;
             _channels = Math.Max(1, source.WaveFormat.Channels);
@@ -140,6 +158,7 @@ namespace soundapp
             PreAmpDb = preAmpDb;
             StereoWidth = stereoWidth;
             Balance = balance;
+            _loudnessNormEnabled = loudnessNormalization;
             _antiClickTotalFrames = Math.Max(128, (int)(_sampleRate * 0.035f)); // 35ms smooth ramp
             _antiClickPosFrames = 0;
 
@@ -268,25 +287,41 @@ namespace soundapp
                 }
             }
 
-            // 2. M/S Stereo Width + L/R Balance + Volume + 35ms Anti-Click Ramp + Soft-Clip Peak Limiter
+            // 2. M/S Stereo Width + L/R Balance + RMS Loudness Leveler + Volume + 35ms Anti-Click Ramp + Soft-Clip Peak Limiter
             float maxL = 0f;
             float maxR = 0f;
             bool clipped = false;
             int rampPos = _antiClickPosFrames;
             int rampTotal = _antiClickTotalFrames;
             int frameStep = _channels;
+            bool useNorm = _loudnessNormEnabled;
+            float rmsSq = _rmsSq;
+            float autoGain = useNorm ? _autoGain : 1f;
+            const float TargetRms = 0.20f; // ~ -14 dBFS chuẩn streaming
 
             lock (_fftLock)
             {
                 for (int i = 0; i + frameStep - 1 < samplesRead; i += frameStep)
                 {
                     float ramp = rampPos < rampTotal ? (rampPos++ / (float)rampTotal) : 1f;
-                    float totalGain = gain * ramp;
 
                     if (_channels == 2)
                     {
                         float l = buffer[i];
                         float r = buffer[i + 1];
+
+                        if (useNorm)
+                        {
+                            float energy = 0.5f * (l * l + r * r);
+                            rmsSq = rmsSq * 0.9994f + energy * 0.0006f;
+                            float rms = MathF.Sqrt(rmsSq);
+                            if (rms > 0.004f) // Silence gate -48 dBFS tránh kéo ồn nền đoạn im lặng
+                            {
+                                float target = Math.Clamp(TargetRms / rms, 0.35f, 2.8f);
+                                float coeff = target < autoGain ? 0.00085f : 0.00018f;
+                                autoGain += (target - autoGain) * coeff;
+                            }
+                        }
 
                         if (needSpatial)
                         {
@@ -296,6 +331,7 @@ namespace soundapp
                             r = (mid - side) * rightBalGain;
                         }
 
+                        float totalGain = gain * autoGain * ramp;
                         l *= totalGain;
                         r *= totalGain;
 
@@ -315,6 +351,24 @@ namespace soundapp
                     }
                     else
                     {
+                        float energyAcc = 0f;
+                        for (int ch = 0; ch < _channels; ch++)
+                            energyAcc += buffer[i + ch] * buffer[i + ch];
+
+                        if (useNorm)
+                        {
+                            float energy = energyAcc / _channels;
+                            rmsSq = rmsSq * 0.9994f + energy * 0.0006f;
+                            float rms = MathF.Sqrt(rmsSq);
+                            if (rms > 0.004f)
+                            {
+                                float target = Math.Clamp(TargetRms / rms, 0.35f, 2.8f);
+                                float coeff = target < autoGain ? 0.00085f : 0.00018f;
+                                autoGain += (target - autoGain) * coeff;
+                            }
+                        }
+
+                        float totalGain = gain * autoGain * ramp;
                         float monoAcc = 0f;
                         for (int ch = 0; ch < _channels; ch++)
                         {
@@ -334,6 +388,8 @@ namespace soundapp
                 }
             }
 
+            _rmsSq = rmsSq;
+            _autoGain = autoGain;
             _antiClickPosFrames = rampPos;
             _limiterActive = clipped;
             _peakLeft = Math.Clamp(maxL, 0f, 1f);
