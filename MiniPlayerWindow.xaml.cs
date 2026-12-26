@@ -16,6 +16,7 @@ namespace soundapp
         private bool _isDraggingMiniSeek = false;
         private bool _isUpdatingFromParent = false;
         private bool _returnToMainOnClose = true;
+        private readonly DispatcherTimer _volumeOsdTimer = new() { Interval = TimeSpan.FromMilliseconds(1100) };
 
         public MiniPlayerWindow(MainWindow parent, string title, string thumbnailUrl)
         {
@@ -23,16 +24,56 @@ namespace soundapp
             _parentWindow = parent;
 
             PositionBottomRight();
+            _volumeOsdTimer.Tick += (_, _) =>
+            {
+                _volumeOsdTimer.Stop();
+                if (MiniVolumeOsd != null) MiniVolumeOsd.Visibility = Visibility.Collapsed;
+            };
 
             _parentWindow.PlaybackStateChanged += OnParentStateChanged;
             _parentWindow.PlaybackPositionChanged += OnParentPositionChanged;
+            _parentWindow.ActiveLyricLineChanged += OnActiveLyricLineChanged;
+            _parentWindow.AudioPulseChanged += OnAudioPulseChanged;
 
             SyncFromParent();
+            OnActiveLyricLineChanged(_parentWindow.CurrentActiveLyricText);
             Loaded += (_, _) =>
             {
                 PositionBottomRight();
                 StartMarquee();
             };
+        }
+
+        private void OnActiveLyricLineChanged(string lyricText)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (MiniLyricTicker == null || MiniLyricText == null) return;
+                if (string.IsNullOrWhiteSpace(lyricText))
+                {
+                    MiniLyricTicker.Visibility = Visibility.Collapsed;
+                    MiniLyricText.Text = "";
+                }
+                else
+                {
+                    MiniLyricText.Text = lyricText;
+                    MiniLyricTicker.Visibility = Visibility.Visible;
+                }
+            });
+        }
+
+        private void OnAudioPulseChanged(float[] bars5)
+        {
+            if (bars5 == null || bars5.Length < 5) return;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (PulseBar0 == null) return;
+                PulseBar0.Height = Math.Clamp(3.0 + bars5[0] * 9.0, 3.0, 12.0);
+                PulseBar1.Height = Math.Clamp(3.0 + bars5[1] * 9.0, 3.0, 12.0);
+                PulseBar2.Height = Math.Clamp(3.0 + bars5[2] * 9.0, 3.0, 12.0);
+                PulseBar3.Height = Math.Clamp(3.0 + bars5[3] * 9.0, 3.0, 12.0);
+                PulseBar4.Height = Math.Clamp(3.0 + bars5[4] * 9.0, 3.0, 12.0);
+            });
         }
 
         private void PositionBottomRight()
@@ -102,6 +143,11 @@ namespace soundapp
                 MiniTimeText.Text = "0:00 / 0:00";
             }
             _isUpdatingFromParent = false;
+
+            if (!_parentWindow.IsPlaying && PulseBar0 != null)
+            {
+                PulseBar0.Height = PulseBar1.Height = PulseBar2.Height = PulseBar3.Height = PulseBar4.Height = 3.0;
+            }
 
             string thumb = ArtworkLoader.NormalizeUrl(_parentWindow.CurrentThumbnailUrl) ?? "";
             if (!string.Equals(_loadedThumbUrl, thumb, StringComparison.Ordinal))
@@ -192,6 +238,14 @@ namespace soundapp
         private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             _parentWindow.AdjustAppVolume(e.Delta > 0 ? 0.05 : -0.05);
+            if (MiniVolumeOsd != null && MiniVolumeOsdText != null)
+            {
+                int pct = _parentWindow.CurrentAppVolumePercent;
+                MiniVolumeOsdText.Text = pct == 0 ? "Tắt tiếng (0%)" : $"Âm lượng {pct}%";
+                MiniVolumeOsd.Visibility = Visibility.Visible;
+                _volumeOsdTimer.Stop();
+                _volumeOsdTimer.Start();
+            }
             e.Handled = true;
         }
 
@@ -301,8 +355,11 @@ namespace soundapp
 
         private void Window_Closed(object sender, EventArgs e)
         {
+            _volumeOsdTimer.Stop();
             _parentWindow.PlaybackStateChanged -= OnParentStateChanged;
             _parentWindow.PlaybackPositionChanged -= OnParentPositionChanged;
+            _parentWindow.ActiveLyricLineChanged -= OnActiveLyricLineChanged;
+            _parentWindow.AudioPulseChanged -= OnAudioPulseChanged;
 
             if (_returnToMainOnClose)
             {

@@ -144,6 +144,14 @@ namespace soundapp
         public bool IsInstrumental { get; set; }
     }
 
+    public class SearchHistoryItem
+    {
+        public int Id { get; set; }
+        public string Query { get; set; } = "";
+        public bool IsAiMode { get; set; }
+        public string ModeBadge => IsAiMode ? "AI" : "";
+    }
+
     public static class DatabaseManager
     {
         private static readonly object _initLock = new();
@@ -230,6 +238,13 @@ namespace soundapp
                             UserId INTEGER NOT NULL DEFAULT 0,
                             FolderPath TEXT NOT NULL,
                             CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS SearchHistory (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            UserId INTEGER NOT NULL DEFAULT 0,
+                            Query TEXT NOT NULL,
+                            IsAiMode INTEGER NOT NULL DEFAULT 0,
+                            UpdatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
                         );");
 
                     // Cố gắng thêm cột nếu bảng đã tồn tại từ bản cũ
@@ -587,6 +602,7 @@ namespace soundapp
                 connection.Execute("DELETE FROM PlayHistory WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM UserTasteSignals WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM LocalFolders WHERE UserId = @Id", new { Id = userId }, tran);
+                connection.Execute("DELETE FROM SearchHistory WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM Users WHERE Id = @Id", new { Id = userId }, tran);
                 tran.Commit();
                 return true;
@@ -1276,6 +1292,70 @@ namespace soundapp
                 connection.Execute(
                     "DELETE FROM LocalFolders WHERE Id = @Id AND UserId = @UserId",
                     new { Id = folderId, UserId = CurrentUserId });
+            }
+            catch { }
+        }
+
+        // =====================================================================
+        // PER-USER SPOTLIGHT SEARCH HISTORY (MAX 8 RECENT QUERIES)
+        // =====================================================================
+        public static void AddSearchHistory(string query, bool isAiMode)
+        {
+            string clean = (query ?? "").Trim();
+            if (clean.Length < 2 || clean.Length > 180) return;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Open();
+                int uid = CurrentUserId;
+                connection.Execute(
+                    "DELETE FROM SearchHistory WHERE UserId = @Uid AND LOWER(Query) = LOWER(@Q)",
+                    new { Uid = uid, Q = clean });
+                connection.Execute(
+                    "INSERT INTO SearchHistory (UserId, Query, IsAiMode, UpdatedAt) VALUES (@Uid, @Q, @Ai, @Now)",
+                    new { Uid = uid, Q = clean, Ai = isAiMode ? 1 : 0, Now = DateTime.Now });
+                connection.Execute(
+                    @"DELETE FROM SearchHistory
+                      WHERE UserId = @Uid
+                        AND Id NOT IN (SELECT Id FROM SearchHistory WHERE UserId = @Uid ORDER BY UpdatedAt DESC, Id DESC LIMIT 8)",
+                    new { Uid = uid });
+            }
+            catch { }
+        }
+
+        public static List<SearchHistoryItem> GetSearchHistory()
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.Query<SearchHistoryItem>(
+                    "SELECT Id, Query, IsAiMode FROM SearchHistory WHERE UserId = @Uid ORDER BY UpdatedAt DESC, Id DESC LIMIT 8",
+                    new { Uid = CurrentUserId }).ToList();
+            }
+            catch { return new List<SearchHistoryItem>(); }
+        }
+
+        public static void RemoveSearchHistory(int id)
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM SearchHistory WHERE Id = @Id AND UserId = @Uid",
+                    new { Id = id, Uid = CurrentUserId });
+            }
+            catch { }
+        }
+
+        public static void ClearSearchHistory()
+        {
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM SearchHistory WHERE UserId = @Uid", new { Uid = CurrentUserId });
             }
             catch { }
         }

@@ -428,7 +428,7 @@
                     </StackPanel>
 
                     <!-- Centered Spotlight Command Search Bar -->
-                    <Border Grid.Column="1" Height="35" CornerRadius="17" Margin="18,0"
+                    <Border x:Name="SearchBarBorder" Grid.Column="1" Height="35" CornerRadius="17" Margin="18,0"
                             HorizontalAlignment="Stretch" MaxWidth="520" MinWidth="220" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <Border.Style>
@@ -461,9 +461,11 @@
                                   Fill="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
 
                             <TextBox x:Name="YoutubeUrlTextBox" Grid.Column="1"
-                                     Tag="Tìm bài hát, nghệ sĩ, dán link hoặc bật AI theo tâm trạng... (Ctrl+K)"
+                                     Tag="Tìm bài hát, dán link nhạc / YouTube Playlist hoặc bật AI... (Ctrl+K)"
                                      KeyDown="YoutubeUrlTextBox_KeyDown"
                                      TextChanged="YoutubeUrlTextBox_TextChanged"
+                                     GotKeyboardFocus="YoutubeUrlTextBox_GotFocus"
+                                     PreviewMouseLeftButtonDown="YoutubeUrlTextBox_PreviewMouseLeftButtonDown"
                                      Background="Transparent" BorderThickness="0"
                                      Foreground="#F8FAFC" CaretBrush="#38BDF8" SelectionBrush="#556366F1"
                                      FontSize="12.5" VerticalContentAlignment="Center" Padding="0">
@@ -546,6 +548,62 @@
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
+
+                            <!-- Spotlight Search History Dropdown Popup -->
+                            <Popup x:Name="SearchHistoryPopup" PlacementTarget="{Binding ElementName=SearchBarBorder}"
+                                   Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                <Border Width="480" Background="#121726" BorderBrush="#2D3A59" BorderThickness="1"
+                                        CornerRadius="12" Padding="10" Margin="6">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="6" Opacity="0.72"/>
+                                    </Border.Effect>
+                                    <StackPanel>
+                                        <Grid Margin="6,2,4,8">
+                                            <TextBlock Text="Tìm kiếm gần đây" FontSize="11.5" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <Button Content="Xóa hết" Click="ClearSearchHistory_Click" Style="{StaticResource GhostBtn}"
+                                                    Padding="6,1" FontSize="11" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <ItemsControl x:Name="SearchHistoryList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,1">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button Click="SearchHistoryItem_Click" Style="{StaticResource GhostBtn}"
+                                                                HorizontalContentAlignment="Left" Padding="8,6">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Path Data="{StaticResource IconSearch}" Width="11" Height="11" Stretch="Uniform"
+                                                                      Fill="#64748B" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding Query}" FontSize="12.5" Foreground="#E2E8F0"
+                                                                           TextTrimming="CharacterEllipsis" MaxWidth="350" VerticalAlignment="Center"/>
+                                                                <Border Background="#2638BDF8" CornerRadius="4" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="{x:Type Border}">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsAiMode}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="AI" FontSize="9.5" FontWeight="Bold" Foreground="#38BDF8"/>
+                                                                </Border>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Grid.Column="1" Click="RemoveSearchHistoryItem_Click" Style="{StaticResource IconBtn}"
+                                                                Width="24" Height="24" ToolTip="Xóa mục này">
+                                                            <Path Data="{StaticResource IconClose}" Width="8" Height="8" Stretch="Uniform" Fill="#64748B"/>
+                                                        </Button>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
                         </Grid>
                     </Border>
 
@@ -1236,6 +1294,9 @@
                                                        TextWrapping="Wrap" Margin="0,3,10,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="SaveVisibleAsPlaylistBtn" Content="Lưu Playlist"
+                                                    Style="{StaticResource SecondaryBtn}" Padding="11,6" FontSize="11.5" Margin="0,0,7,0"
+                                                    Click="SaveVisibleAsPlaylistBtn_Click" ToolTip="Lưu toàn bộ danh sách này thành Playlist mới trong Bộ sưu tập"/>
                                             <Button x:Name="QueueAiTracksBtn" Content="Đưa vào hàng chờ"
                                                     Style="{StaticResource PrimaryBtn}" Padding="12,6" FontSize="11.5"
                                                     Click="QueueVisibleTracksBtn_Click"/>
@@ -1587,9 +1648,9 @@
                                         <TextBlock x:Name="SelectedPlaylistCountText" Text="0 bài hát" FontSize="12"
                                                    Foreground="#CBD5E1" Margin="0,4,0,12"/>
 
-                                        <StackPanel Orientation="Horizontal">
+                                        <WrapPanel Orientation="Horizontal">
                                             <Button x:Name="PlayAllPlaylistBtn" Click="PlayAllPlaylistBtn_Click" Cursor="Hand"
-                                                    Margin="0,0,8,0" ToolTip="Phát toàn bộ danh sách">
+                                                    Margin="0,0,8,4" ToolTip="Phát toàn bộ danh sách theo thứ tự">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="{x:Type Button}">
                                                         <Border x:Name="BigPlayBd" Background="{StaticResource BrandGradientBrush}"
@@ -1612,27 +1673,37 @@
                                                 </Button.Template>
                                             </Button>
 
-                                            <Button x:Name="QueueAllPlaylistBtn" Content="Đưa vào hàng chờ" Style="{StaticResource SecondaryBtn}"
-                                                    Click="QueueAllPlaylistBtn_Click" Margin="0,0,8,0"/>
+                                            <Button x:Name="ShufflePlaylistBtn" Click="ShufflePlaylistBtn_Click" Style="{StaticResource SecondaryBtn}"
+                                                    Padding="11,7" FontSize="12" Margin="0,0,7,4" ToolTip="Phát ngẫu nhiên toàn bộ danh sách này">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconShuffle}" Width="11" Height="11" Stretch="Uniform"
+                                                          Fill="#38BDF8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Trộn phát"/>
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button x:Name="QueueAllPlaylistBtn" Content="Vào hàng chờ" Style="{StaticResource SecondaryBtn}"
+                                                    Padding="11,7" FontSize="12" Click="QueueAllPlaylistBtn_Click" Margin="0,0,7,4"
+                                                    ToolTip="Đưa toàn bộ danh sách vào hàng chờ phát"/>
 
                                             <Button x:Name="RenamePlaylistBtn" Click="RenamePlaylistBtn_Click" Style="{StaticResource SecondaryBtn}"
-                                                    Visibility="Collapsed" Margin="0,0,8,0" ToolTip="Đổi tên danh sách phát này">
+                                                    Padding="11,7" FontSize="12" Visibility="Collapsed" Margin="0,0,7,4" ToolTip="Đổi tên danh sách phát này">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Path Data="{StaticResource IconEdit}" Width="12" Height="12" Stretch="Uniform"
-                                                          Fill="#CBD5E1" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                    <Path Data="{StaticResource IconEdit}" Width="11" Height="11" Stretch="Uniform"
+                                                          Fill="#CBD5E1" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                                     <TextBlock Text="Đổi tên"/>
                                                 </StackPanel>
                                             </Button>
 
                                             <Button x:Name="ExportPlaylistBtn" Click="ExportPlaylistBtn_Click" Style="{StaticResource SecondaryBtn}"
-                                                    ToolTip="Xuất danh sách phát ra tệp .m3u8 chuẩn quốc tế">
+                                                    Padding="11,7" FontSize="12" Margin="0,0,0,4" ToolTip="Xuất danh sách phát ra tệp .m3u8 chuẩn quốc tế">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Path Data="{StaticResource IconSave}" Width="12" Height="12" Stretch="Uniform"
-                                                          Fill="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                    <Path Data="{StaticResource IconSave}" Width="11" Height="11" Stretch="Uniform"
+                                                          Fill="#38BDF8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                                     <TextBlock Text="Xuất M3U8"/>
                                                 </StackPanel>
                                             </Button>
-                                        </StackPanel>
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -2087,13 +2158,27 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button Click="AddLocalFolder_Click" Style="{StaticResource PrimaryBtn}" Padding="13,7" FontSize="12" Margin="0,0,8,0">
+                                <Button x:Name="PlayAllLocalBtn" Click="PlayAllLocalBtn_Click" Style="{StaticResource PrimaryBtn}"
+                                        Padding="11,7" FontSize="12" Margin="0,0,7,0" ToolTip="Phát toàn bộ kho nhạc trên máy">
                                     <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconPlus}" Width="10" Height="10" Stretch="Uniform" Fill="#FFFFFF" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Thêm thư mục nhạc" Foreground="#FFFFFF"/>
+                                        <Path Data="{StaticResource IconPlay}" Width="10" Height="10" Stretch="Uniform" Fill="#FFFFFF" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Phát tất cả" Foreground="#FFFFFF"/>
                                     </StackPanel>
                                 </Button>
-                                <Button Content="Mở tệp lẻ (Ctrl+O)" Click="BrowseButton_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0"/>
+                                <Button x:Name="ShuffleLocalBtn" Click="ShuffleLocalBtn_Click" Style="{StaticResource SecondaryBtn}"
+                                        Padding="10,7" FontSize="12" Margin="0,0,7,0" ToolTip="Phát ngẫu nhiên kho nhạc trên máy">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconShuffle}" Width="11" Height="11" Stretch="Uniform" Fill="#38BDF8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Trộn phát"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="AddLocalFolder_Click" Style="{StaticResource SecondaryBtn}" Padding="11,7" FontSize="12" Margin="0,0,7,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconPlus}" Width="10" Height="10" Stretch="Uniform" Fill="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Thêm thư mục"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Mở tệp lẻ" Click="BrowseButton_Click" Style="{StaticResource SecondaryBtn}" Padding="10,7" FontSize="12" Margin="0,0,6,0" ToolTip="Mở tệp nhạc lẻ trên máy (Ctrl+O)"/>
                                 <Button Click="RescanLocalVault_Click" Style="{StaticResource IconBtn}" Width="34" Height="34" ToolTip="Quét lại các thư mục nhạc">
                                     <Path Data="{StaticResource IconRefresh}" Width="14" Height="14" Stretch="Uniform" Fill="#94A3B8"/>
                                 </Button>
