@@ -283,6 +283,15 @@ namespace soundapp
                             PreAmpDb REAL NOT NULL DEFAULT 0,
                             StereoWidth REAL NOT NULL DEFAULT 1,
                             CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS SavedQueue (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            UserId INTEGER NOT NULL DEFAULT 0,
+                            SortOrder INTEGER NOT NULL DEFAULT 0,
+                            Title TEXT NOT NULL,
+                            ArtistName TEXT,
+                            Url TEXT NOT NULL,
+                            ThumbnailUrl TEXT
                         );");
 
                     // Cố gắng thêm cột nếu bảng đã tồn tại từ bản cũ
@@ -642,6 +651,7 @@ namespace soundapp
                 connection.Execute("DELETE FROM LocalFolders WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM SearchHistory WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM CustomEqPresets WHERE UserId = @Id", new { Id = userId }, tran);
+                connection.Execute("DELETE FROM SavedQueue WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM Users WHERE Id = @Id", new { Id = userId }, tran);
                 tran.Commit();
                 return true;
@@ -1475,6 +1485,59 @@ namespace soundapp
                     new { Id = presetId, Uid = CurrentUserId });
             }
             catch { }
+        }
+
+        // =====================================================================
+        // PERSISTENT PER-USER PLAYBACK QUEUE (SURVIVES APP RESTART & ACCOUNT SWITCH)
+        // =====================================================================
+        public static void SaveQueueForUser(IEnumerable<TrackItem> items, int? userIdOverride = null)
+        {
+            int uid = userIdOverride ?? CurrentUserId;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Open();
+                using var tran = connection.BeginTransaction();
+                connection.Execute("DELETE FROM SavedQueue WHERE UserId = @Uid", new { Uid = uid }, tran);
+                int order = 0;
+                foreach (var item in items.Take(60))
+                {
+                    if (string.IsNullOrWhiteSpace(item.YoutubeUrl)) continue;
+                    connection.Execute(
+                        @"INSERT INTO SavedQueue (UserId, SortOrder, Title, ArtistName, Url, ThumbnailUrl)
+                          VALUES (@Uid, @Order, @Title, @Artist, @Url, @Thumb)",
+                        new
+                        {
+                            Uid = uid,
+                            Order = order++,
+                            Title = item.Title ?? "",
+                            Artist = item.ArtistName ?? "",
+                            Url = item.YoutubeUrl,
+                            Thumb = item.ThumbnailUrl ?? ""
+                        }, tran);
+                }
+                tran.Commit();
+            }
+            catch { }
+        }
+
+        public static List<TrackItem> LoadQueueForUser(int? userIdOverride = null)
+        {
+            int uid = userIdOverride ?? CurrentUserId;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.Query<TrackItem>(
+                    @"SELECT Title, ArtistName, Url AS YoutubeUrl, COALESCE(ThumbnailUrl, '') AS ThumbnailUrl
+                      FROM SavedQueue
+                      WHERE UserId = @Uid
+                      ORDER BY SortOrder ASC
+                      LIMIT 60",
+                    new { Uid = uid }).ToList();
+            }
+            catch { return new List<TrackItem>(); }
         }
 
         public static void RecordTasteSignal(string songTitle, string artistName, string url, string signalType, int? userIdOverride = null)

@@ -12,6 +12,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using NAudio.CoreAudioApi;
@@ -103,12 +104,18 @@ namespace soundapp
         private int _seekTickSaveCounter = 0;
         private CancellationTokenSource? _localScanCts;
 
-        // Real-time 20-bar FFT Visualizer & Ambient Palette
+        // Real-time 20-bar FFT Visualizer (3 Studio Modes) & Ambient Palette
         private const int SpectrumBarCount = 20;
         private readonly Border[] _fftBars = new Border[SpectrumBarCount];
+        private readonly Border[] _fftPeakCaps = new Border[SpectrumBarCount];
         private readonly float[] _fftValues = new float[SpectrumBarCount];
+        private readonly float[] _fftPeakHolds = new float[SpectrumBarCount];
+        private int _visualizerMode = 0; // 0 = Cột phổ, 1 = Sóng đối xứng, 2 = Đỉnh rơi Peak-Hold LED
         private readonly float[] _miniPulse5 = new float[5];
         private string _lastBannerPlaylistName = "";
+        private bool _isRestoringQueue = false;
+        private ImageSource? _taskbarPlayIcon;
+        private ImageSource? _taskbarPauseIcon;
         private AmbientPalette _currentAmbient = AmbientPalette.Default;
         private readonly DispatcherTimer _visualizerTimer = new()
         {
@@ -197,7 +204,11 @@ namespace soundapp
             _isUpdatingSpatialUi = false;
             LoadPersistedAudioPrefs();
 
-            _queueItems.CollectionChanged += (_, _) => UpdateQueueEmptyState();
+            _queueItems.CollectionChanged += (_, _) =>
+            {
+                UpdateQueueEmptyState();
+                PersistQueueForUser();
+            };
             QueueList.ItemsSource = _queueItems;
             UpdateQueueEmptyState();
 
@@ -212,13 +223,122 @@ namespace soundapp
             _visualizerTimer.Tick += VisualizerTimer_Tick;
             PlaybackStateChanged += SyncVisualizerTimerState;
             PlaybackStateChanged += UpdateTrayPlaybackStatus;
+            PlaybackStateChanged += UpdateTaskbarPlaybackState;
 
             SourceInitialized += (_, _) => InitGlobalMediaKeys();
+            Loaded += (_, _) =>
+            {
+                if (App.StartupAudioFiles != null && App.StartupAudioFiles.Length > 0)
+                {
+                    var files = App.StartupAudioFiles;
+                    LoadDroppedAudioFiles(files);
+                }
+            };
 
+            InitTaskbarThumbButtons();
             SetupTrayIcon();
             InitAudioDevice();
             UpdateUserUI();
+            RestoreSavedQueueForCurrentUser();
             RestoreLastTrackSession();
+        }
+
+        public void BringToForegroundFromExternalSignal()
+        {
+            RestoreMainWindowFromTray();
+            Topmost = true;
+            Topmost = false;
+            Focus();
+        }
+
+        private void InitTaskbarThumbButtons()
+        {
+            try
+            {
+                ImageSource MakeIcon(string resourceKey)
+                {
+                    var geo = (Geometry)Application.Current.FindResource(resourceKey);
+                    var drawing = new GeometryDrawing(Brushes.White, null, geo);
+                    var img = new DrawingImage(drawing);
+                    img.Freeze();
+                    return img;
+                }
+
+                _taskbarPlayIcon = MakeIcon("IconPlay");
+                _taskbarPauseIcon = MakeIcon("IconPause");
+                if (TaskbarPrevBtn != null) TaskbarPrevBtn.ImageSource = MakeIcon("IconSkipPrev");
+                if (TaskbarPlayPauseBtn != null) TaskbarPlayPauseBtn.ImageSource = _taskbarPlayIcon;
+                if (TaskbarNextBtn != null) TaskbarNextBtn.ImageSource = MakeIcon("IconSkipNext");
+            }
+            catch { }
+        }
+
+        private void UpdateTaskbarPlaybackState()
+        {
+            try
+            {
+                if (TaskbarPlayPauseBtn != null)
+                {
+                    TaskbarPlayPauseBtn.ImageSource = _isPlaying ? _taskbarPauseIcon : _taskbarPlayIcon;
+                    TaskbarPlayPauseBtn.Description = _isPlaying ? "Tạm dừng" : "Phát tiếp";
+                }
+
+                if (AppTaskbarInfo != null)
+                {
+                    if (_isPlaying)
+                    {
+                        AppTaskbarInfo.ProgressState = TaskbarItemProgressState.Normal;
+                        AppTaskbarInfo.Description = $"▶ {_currentSongTitle} — {_currentArtistName}";
+                    }
+                    else if (HasCurrentTrack)
+                    {
+                        AppTaskbarInfo.ProgressState = TaskbarItemProgressState.Paused;
+                        AppTaskbarInfo.Description = $"⏸ {_currentSongTitle} — {_currentArtistName}";
+                    }
+                    else
+                    {
+                        AppTaskbarInfo.ProgressState = TaskbarItemProgressState.None;
+                        AppTaskbarInfo.Description = "Sound Studio 3.2 — Spatial Audio & AI DJ";
+                    }
+                }
+
+                Title = _isPlaying
+                    ? $"▶ {_currentSongTitle} — {_currentArtistName} | Sound Studio"
+                    : (HasCurrentTrack ? $"⏸ {_currentSongTitle} | Sound Studio" : "Sound Studio — Spatial Audio & AI DJ");
+            }
+            catch { }
+        }
+
+        private void TaskbarPrev_Click(object? sender, EventArgs e) => PlayPreviousTrack();
+        private void TaskbarPlayPause_Click(object? sender, EventArgs e) => TogglePlayPause();
+        private void TaskbarNext_Click(object? sender, EventArgs e) => PlayNextTrack();
+
+        private void RestoreSavedQueueForCurrentUser()
+        {
+            try
+            {
+                _isRestoringQueue = true;
+                var saved = DatabaseManager.LoadQueueForUser();
+                _queueItems.Clear();
+                foreach (var item in saved)
+                    _queueItems.Add(item);
+            }
+            catch { }
+            finally
+            {
+                _isRestoringQueue = false;
+                UpdateQueueEmptyState();
+            }
+        }
+
+        private void PersistQueueForUser(int? userIdOverride = null)
+        {
+            if (_isRestoringQueue) return;
+            try
+            {
+                DatabaseManager.SaveQueueForUser(_queueItems, userIdOverride);
+            }
+            catch { }
         }
 
         private void SafeUiAsync(Action action)
@@ -255,8 +375,12 @@ namespace soundapp
         {
             FftBarsHost.Children.Clear();
             var brush = (Brush)Application.Current.FindResource("BrandGradientBrush");
+            var peakBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+            peakBrush.Freeze();
+
             for (int i = 0; i < SpectrumBarCount; i++)
             {
+                var cell = new Grid();
                 var bar = new Border
                 {
                     Width = 6,
@@ -267,8 +391,47 @@ namespace soundapp
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Opacity = 0.88
                 };
+                var cap = new Border
+                {
+                    Width = 6,
+                    Height = 2.5,
+                    CornerRadius = new CornerRadius(1.2),
+                    Background = peakBrush,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Visibility = Visibility.Collapsed
+                };
+                cell.Children.Add(bar);
+                cell.Children.Add(cap);
                 _fftBars[i] = bar;
-                FftBarsHost.Children.Add(bar);
+                _fftPeakCaps[i] = cap;
+                FftBarsHost.Children.Add(cell);
+            }
+        }
+
+        private void CycleVisualizerMode_Click(object sender, MouseButtonEventArgs e)
+        {
+            _visualizerMode = (_visualizerMode + 1) % 3;
+            ApplyVisualizerModeLayout();
+            DatabaseManager.SetUserPref("viz_mode", _visualizerMode.ToString(CultureInfo.InvariantCulture));
+            string modeName = _visualizerMode switch
+            {
+                1 => "Sóng Đối Xứng (Mirrored Pulse)",
+                2 => "Đỉnh Rơi Studio (Peak-Hold LED)",
+                _ => "Cột Phổ 20-Band (Spectrum Bars)"
+            };
+            ShowNotification($"Kiểu phổ âm thanh FFT: {modeName}", "info");
+        }
+
+        private void ApplyVisualizerModeLayout()
+        {
+            var align = _visualizerMode == 1 ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+            var capVis = _visualizerMode == 2 ? Visibility.Visible : Visibility.Collapsed;
+            for (int i = 0; i < SpectrumBarCount; i++)
+            {
+                if (_fftBars[i] != null) _fftBars[i].VerticalAlignment = align;
+                if (_fftPeakCaps[i] != null) _fftPeakCaps[i].Visibility = capVis;
+                _fftPeakHolds[i] = 0f;
             }
         }
 
@@ -472,6 +635,12 @@ namespace soundapp
             {
                 _repeatMode = (RepeatMode)rep;
                 UpdateRepeatButtonVisual();
+            }
+
+            if (int.TryParse(DatabaseManager.GetUserPref("viz_mode", "0"), out int viz) && viz >= 0 && viz <= 2)
+            {
+                _visualizerMode = viz;
+                ApplyVisualizerModeLayout();
             }
 
             _eqEnabled = !string.Equals(DatabaseManager.GetUserPref("eq_enabled", "true"), "false", StringComparison.OrdinalIgnoreCase);
@@ -1057,7 +1226,9 @@ namespace soundapp
             for (int i = 0; i < SpectrumBarCount; i++)
             {
                 _fftValues[i] = 0f;
+                _fftPeakHolds[i] = 0f;
                 if (_fftBars[i] != null) _fftBars[i].Height = 4;
+                if (_fftPeakCaps[i] != null) _fftPeakCaps[i].Margin = new Thickness(0, 0, 0, 4);
             }
             if (VuLeftBar != null) VuLeftBar.Width = 0;
             if (VuRightBar != null) VuRightBar.Width = 0;
@@ -1077,8 +1248,20 @@ namespace soundapp
             double maxBarH = 34.0;
             for (int i = 0; i < SpectrumBarCount; i++)
             {
-                double h = 3.5 + _fftValues[i] * maxBarH;
+                float v = _fftValues[i];
+                double h = 3.5 + v * maxBarH;
                 _fftBars[i].Height = Math.Clamp(h, 3.5, 38.0);
+
+                if (_visualizerMode == 2 && _fftPeakCaps[i] != null)
+                {
+                    if (v >= _fftPeakHolds[i])
+                        _fftPeakHolds[i] = v;
+                    else
+                        _fftPeakHolds[i] = MathF.Max(0f, _fftPeakHolds[i] - 0.024f);
+
+                    double capBottom = Math.Clamp(4.5 + _fftPeakHolds[i] * maxBarH, 4.5, 35.5);
+                    _fftPeakCaps[i].Margin = new Thickness(0, 0, 0, capBottom);
+                }
             }
 
             double vuMaxWidth = 282.0;
@@ -2345,11 +2528,16 @@ namespace soundapp
             int newSessionUid = App.CurrentUser?.Id ?? 0;
             if (_currentSessionUserId != -1 && _currentSessionUserId != newSessionUid)
             {
+                PersistQueueForUser(_currentSessionUserId);
                 _searchCts?.Cancel();
                 _previousTracks.Clear();
-                _queueItems.Clear();
+                _currentSessionUserId = newSessionUid;
+                RestoreSavedQueueForCurrentUser();
             }
-            _currentSessionUserId = newSessionUid;
+            else
+            {
+                _currentSessionUserId = newSessionUid;
+            }
 
             _confirmingClearHistory = false;
             _confirmingDeletePlaylistId = null;
@@ -2448,12 +2636,13 @@ namespace soundapp
 
         private void Logout_Click(object sender, RoutedEventArgs e)
         {
+            PersistQueueForUser(App.CurrentUser?.Id ?? 0);
+            SaveCurrentTrackSessionSnapshot();
             App.CurrentUser = null;
             DatabaseManager.ClearRememberedUser();
             _previousTracks.Clear();
-            _queueItems.Clear();
             UpdateUserUI();
-            ShowNotification("Đã đăng xuất — thư viện và lịch sử đã chuyển về chế độ Khách.", "info");
+            ShowNotification("Đã đăng xuất — thư viện, hàng chờ và lịch sử đã chuyển về chế độ Khách.", "info");
         }
 
         // =====================================================================
@@ -2952,6 +3141,8 @@ namespace soundapp
 
                     UpdateActiveLyricLine(current);
                     PlaybackPositionChanged?.Invoke(current, total);
+                    if (AppTaskbarInfo != null)
+                        AppTaskbarInfo.ProgressValue = Math.Clamp(current.TotalSeconds / total.TotalSeconds, 0.0, 1.0);
 
                     // Thực thi Lặp đoạn A-B êm ái (Anti-Click)
                     if (_abLoopStart.HasValue && _abLoopEnd.HasValue && current >= _abLoopEnd.Value)
@@ -5477,6 +5668,7 @@ namespace soundapp
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             SaveCurrentTrackSessionSnapshot();
+            PersistQueueForUser();
             _visualizerTimer.Stop();
             _seekTimer.Stop();
             _playCts?.Cancel();

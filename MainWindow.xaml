@@ -24,6 +24,16 @@
                       UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="AppTaskbarInfo" Description="Sound Studio 3.2 — Spatial Audio &amp; AI DJ">
+            <TaskbarItemInfo.ThumbButtonInfos>
+                <ThumbButtonInfo x:Name="TaskbarPrevBtn" Description="Bài trước" Click="TaskbarPrev_Click"/>
+                <ThumbButtonInfo x:Name="TaskbarPlayPauseBtn" Description="Phát / Tạm dừng" Click="TaskbarPlayPause_Click"/>
+                <ThumbButtonInfo x:Name="TaskbarNextBtn" Description="Bài tiếp theo" Click="TaskbarNext_Click"/>
+            </TaskbarItemInfo.ThumbButtonInfos>
+        </TaskbarItemInfo>
+    </Window.TaskbarItemInfo>
+
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
@@ -823,10 +833,11 @@
                             </Viewbox>
                         </Grid>
 
-                        <!-- 3. Real-Time 20-Band NAudio FFT Spectrum Analyzer -->
+                        <!-- 3. Real-Time 20-Band NAudio FFT Spectrum Analyzer (Click to Cycle 3 Studio Modes) -->
                         <Border Grid.Row="2" Background="#0D111B" BorderBrush="#1E263B" BorderThickness="1"
                                 CornerRadius="10" Padding="10,7" Margin="0,0,0,12" Height="52"
-                                ToolTip="Phổ tần số FFT thời gian thực (NAudio 1024-pt Hann)">
+                                Cursor="Hand" MouseLeftButtonDown="CycleVisualizerMode_Click"
+                                ToolTip="Phổ tần số FFT thời gian thực (NAudio 1024-pt Hann) — Bấm để đổi 3 kiểu hiển thị: Cột phổ • Sóng đối xứng • Đỉnh rơi LED">
                             <UniformGrid x:Name="FftBarsHost" Columns="20" VerticalAlignment="Stretch"/>
                         </Border>
 
