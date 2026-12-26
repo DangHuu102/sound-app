@@ -1869,7 +1869,9 @@
                                     <TextBlock Text="Sound Studio AI DJ sẽ tự động nạp thêm bài hợp gu để dòng nhạc không bị ngắt quãng"
                                                FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoRecommendCheckBox" Grid.Column="1" IsChecked="False" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="AutoRecommendCheckBox" Grid.Column="1" IsChecked="False"
+                                          Checked="AutoRecommendCheckBox_Changed" Unchecked="AutoRecommendCheckBox_Changed"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
 

@@ -243,9 +243,46 @@ namespace soundapp
             SetupTrayIcon();
             InitAudioDevice();
             try { Microsoft.Win32.SystemEvents.PowerModeChanged += OnSystemPowerModeChanged; } catch { }
+            RestoreWindowGeometry();
             UpdateUserUI();
             RestoreSavedQueueForCurrentUser();
             RestoreLastTrackSession();
+        }
+
+        private void RestoreWindowGeometry()
+        {
+            if (App.BypassSingleInstanceForTests) return;
+            try
+            {
+                var work = SystemParameters.WorkArea;
+                if (double.TryParse(DatabaseManager.GetUserPref("win_w", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out double w) &&
+                    double.TryParse(DatabaseManager.GetUserPref("win_h", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out double h))
+                {
+                    Width = Math.Clamp(w, MinWidth, Math.Max(MinWidth, work.Width));
+                    Height = Math.Clamp(h, MinHeight, Math.Max(MinHeight, work.Height));
+                }
+                if (string.Equals(DatabaseManager.GetUserPref("win_max", "false"), "true", StringComparison.OrdinalIgnoreCase))
+                    WindowState = WindowState.Maximized;
+            }
+            catch { }
+        }
+
+        private void SaveWindowGeometry()
+        {
+            if (App.BypassSingleInstanceForTests) return;
+            try
+            {
+                bool isMax = WindowState == WindowState.Maximized;
+                double w = isMax ? RestoreBounds.Width : ActualWidth;
+                double h = isMax ? RestoreBounds.Height : ActualHeight;
+                if (w >= MinWidth && h >= MinHeight)
+                {
+                    DatabaseManager.SetUserPref("win_w", Math.Round(w).ToString(CultureInfo.InvariantCulture));
+                    DatabaseManager.SetUserPref("win_h", Math.Round(h).ToString(CultureInfo.InvariantCulture));
+                }
+                DatabaseManager.SetUserPref("win_max", isMax ? "true" : "false");
+            }
+            catch { }
         }
 
         private void OnSystemPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
@@ -732,8 +769,15 @@ namespace soundapp
             _loudnessNormEnabled = string.Equals(DatabaseManager.GetUserPref("loudnorm", "false"), "true", StringComparison.OrdinalIgnoreCase);
             _crossfeedEnabled = string.Equals(DatabaseManager.GetUserPref("crossfeed", "false"), "true", StringComparison.OrdinalIgnoreCase);
             _pauseOnDeviceUnplug = !string.Equals(DatabaseManager.GetUserPref("pause_unplug", "true"), "false", StringComparison.OrdinalIgnoreCase);
+            bool savedAutoRec = string.Equals(DatabaseManager.GetUserPref("auto_recommend", "false"), "true", StringComparison.OrdinalIgnoreCase);
 
             SyncSpatialUiFromState();
+            if (AutoRecommendCheckBox != null)
+            {
+                _isUpdatingSpatialUi = true;
+                AutoRecommendCheckBox.IsChecked = savedAutoRec;
+                _isUpdatingSpatialUi = false;
+            }
 
             if (loadedCustomGains)
                 SyncEqUiFromState();
@@ -781,6 +825,18 @@ namespace soundapp
                 _pauseOnDeviceUnplug
                     ? "Đã bật Anti-Blast: Tự động tạm dừng khi rút tai nghe."
                     : "Đã tắt Anti-Blast: Tự động phát tiếp ra loa ngoài khi rút tai nghe.",
+                "info");
+        }
+
+        private void AutoRecommendCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSpatialUi || AutoRecommendCheckBox == null) return;
+            bool enabled = AutoRecommendCheckBox.IsChecked == true;
+            DatabaseManager.SetUserPref("auto_recommend", enabled ? "true" : "false");
+            ShowNotification(
+                enabled
+                    ? "Đã bật Tự động gợi ý AI khi hàng chờ sắp hết."
+                    : "Đã tắt Tự động gợi ý AI.",
                 "info");
         }
 
@@ -3611,8 +3667,18 @@ namespace soundapp
                 (list[i], list[j]) = (list[j], list[i]);
             }
 
-            _queueItems.Clear();
-            foreach (var item in list) _queueItems.Add(item);
+            _isRestoringQueue = true;
+            try
+            {
+                _queueItems.Clear();
+                foreach (var item in list) _queueItems.Add(item);
+            }
+            finally
+            {
+                _isRestoringQueue = false;
+                UpdateQueueEmptyState();
+                PersistQueueForUser();
+            }
 
             ShowNotification($"Đã trộn ngẫu nhiên {list.Count} bài trong hàng chờ", "info");
         }
@@ -6275,6 +6341,7 @@ namespace soundapp
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged; } catch { }
+            SaveWindowGeometry();
             SaveCurrentTrackSessionSnapshot();
             PersistQueueForUser();
             _visualizerTimer.Stop();
