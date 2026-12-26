@@ -165,6 +165,10 @@ namespace soundapp
 
         public void RefreshCurrentDevice()
         {
+            string? notifyName = null;
+            float? notifyVol = null;
+            bool? notifyMute = null;
+
             lock (_lock)
             {
                 if (_disposed) return;
@@ -189,18 +193,20 @@ namespace soundapp
                     _currentDevice ??= _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
 
                     string friendlyName = _currentDevice.FriendlyName;
-                    float currentVol = _currentDevice.AudioEndpointVolume.MasterVolumeLevelScalar;
-                    bool isMuted = _currentDevice.AudioEndpointVolume.Mute;
-
-                    DeviceChanged?.Invoke(friendlyName.Length > 34 ? friendlyName.Substring(0, 34) + "…" : friendlyName);
-                    VolumeChanged?.Invoke(currentVol);
-                    MuteChanged?.Invoke(isMuted);
+                    notifyName = friendlyName.Length > 34 ? friendlyName.Substring(0, 34) + "…" : friendlyName;
+                    notifyVol = _currentDevice.AudioEndpointVolume.MasterVolumeLevelScalar;
+                    notifyMute = _currentDevice.AudioEndpointVolume.Mute;
                 }
                 catch
                 {
-                    DeviceChanged?.Invoke("Không tìm thấy thiết bị");
+                    notifyName = "Không tìm thấy thiết bị";
                 }
             }
+
+            // Phát sự kiện NGOÀI lock để tránh tuyệt đối deadlock AB-BA giữa COM audio thread và WPF UI thread!
+            if (notifyName != null) DeviceChanged?.Invoke(notifyName);
+            if (notifyVol.HasValue) VolumeChanged?.Invoke(notifyVol.Value);
+            if (notifyMute.HasValue) MuteChanged?.Invoke(notifyMute.Value);
         }
 
         public void SetMasterVolumeAsync(float volume)
@@ -223,6 +229,8 @@ namespace soundapp
 
         public void ToggleMuteAsync()
         {
+            bool? changedMute = null;
+            bool needRefresh = false;
             lock (_lock)
             {
                 if (_disposed) return;
@@ -232,15 +240,18 @@ namespace soundapp
                     {
                         bool nextMute = !_currentDevice.AudioEndpointVolume.Mute;
                         _currentDevice.AudioEndpointVolume.Mute = nextMute;
-                        MuteChanged?.Invoke(nextMute);
+                        changedMute = nextMute;
                     }
                 }
                 catch (COMException)
                 {
-                    RefreshCurrentDevice();
+                    needRefresh = true;
                 }
                 catch { }
             }
+
+            if (needRefresh) RefreshCurrentDevice();
+            else if (changedMute.HasValue) MuteChanged?.Invoke(changedMute.Value);
         }
 
         public void Dispose()

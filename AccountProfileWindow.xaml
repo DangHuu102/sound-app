@@ -104,6 +104,8 @@
             <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,14">
                 <Button x:Name="TabInfoBtn" Content="Thông tin cá nhân" Style="{StaticResource FilterChipBtn}"
                         Tag="active" Click="SwitchTab_Click" Margin="0,0,8,0"/>
+                <Button x:Name="TabInsightsBtn" Content="Gu nghe &amp; Thống kê" Style="{StaticResource FilterChipBtn}"
+                        Click="SwitchTab_Click" Margin="0,0,8,0"/>
                 <Button x:Name="TabPasswordBtn" Content="Đổi mật khẩu" Style="{StaticResource FilterChipBtn}"
                         Click="SwitchTab_Click"/>
             </StackPanel>
@@ -142,7 +144,109 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- TAB 2: CHANGE OWN PASSWORD -->
+            <!-- TAB 2: PERSONAL LISTENING ANALYTICS (TASTE DNA) -->
+            <StackPanel x:Name="InsightsTabPanel" Grid.Row="3" Visibility="Collapsed">
+                <TextBlock x:Name="InsightsPeakText" Text="Chân dung âm nhạc cá nhân" FontSize="12" FontWeight="SemiBold"
+                           Foreground="#38BDF8" Margin="0,0,0,10"/>
+
+                <!-- Top Artists Bar Chart -->
+                <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="TOP NGHỆ SĨ ĐẬM GU NHẤT" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="TopArtistsInsightsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="#F8FAFC" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Grid.Column="1" Height="7" Background="#0D111C" CornerRadius="3.5" VerticalAlignment="Center" HorizontalAlignment="Stretch" ClipToBounds="True">
+                                            <Border HorizontalAlignment="Left" Width="{Binding BarPixelWidth}" CornerRadius="3.5"
+                                                    Background="{StaticResource BrandGradientBrush}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="2" Text="{Binding ValueLabel}" FontFamily="Cascadia Mono, Consolas" FontSize="10.5"
+                                                   Foreground="#38BDF8" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="TopArtistsEmptyText" Text="Chưa có đủ dữ liệu nghe — hãy thưởng thức thêm vài bài hát!"
+                                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Time-of-day Listening Rhythm + Top Songs -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Top Songs -->
+                    <Border Grid.Column="0" Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="BÀI HÁT NGHE NHIỀU" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,7"/>
+                            <ItemsControl x:Name="TopSongsInsightsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Rank}" FontFamily="Cascadia Mono, Consolas" FontSize="10.5"
+                                                       FontWeight="Bold" Foreground="#6366F1" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="11.5" Foreground="#E2E8F0"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,6,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding ValueLabel}" FontFamily="Cascadia Mono, Consolas" FontSize="10"
+                                                       Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="TopSongsEmptyText" Text="Chưa có lịch sử phát" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Time of Day Distribution -->
+                    <Border Grid.Column="2" Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="NHỊP GIỜ NGHE NHẠC" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,8"/>
+                            <ItemsControl x:Name="TimeSlotsInsightsList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding ValueLabel}" FontFamily="Cascadia Mono, Consolas" FontSize="9.5"
+                                                       Foreground="#38BDF8" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                                            <Border Width="14" Height="46" Background="#0D111C" CornerRadius="4" VerticalAlignment="Bottom">
+                                                <Border Height="{Binding BarPixelWidth}" VerticalAlignment="Bottom" CornerRadius="4"
+                                                        Background="{StaticResource BrandGradientBrush}"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" FontSize="10.5" FontWeight="SemiBold" Foreground="#CBD5E1"
+                                                       HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryBtn}" HorizontalAlignment="Left"/>
+            </StackPanel>
+
+            <!-- TAB 3: CHANGE OWN PASSWORD -->
             <StackPanel x:Name="PasswordTabPanel" Grid.Row="3" Visibility="Collapsed">
                 <TextBlock Text="Mật khẩu hiện tại" FontSize="12" FontWeight="SemiBold"
                            Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>

@@ -196,6 +196,10 @@ namespace soundapp
                         };
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
                 catch { }
                 finally
                 {

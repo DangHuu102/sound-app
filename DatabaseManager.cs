@@ -152,6 +152,26 @@ namespace soundapp
         public string ModeBadge => IsAiMode ? "AI" : "";
     }
 
+    public class InsightBarItem
+    {
+        public int Rank { get; set; }
+        public string Title { get; set; } = "";
+        public string Subtitle { get; set; } = "";
+        public int Value { get; set; }
+        public string ValueLabel { get; set; } = "";
+        public double FillPercent { get; set; } // 0..100
+        public double BarPixelWidth { get; set; } // precomputed clean pixel width for smooth bar layout
+    }
+
+    public class ListeningInsights
+    {
+        public List<InsightBarItem> TopArtists { get; set; } = new();
+        public List<InsightBarItem> TopSongs { get; set; } = new();
+        public List<InsightBarItem> TimeSlots { get; set; } = new();
+        public int TotalEvents { get; set; }
+        public string PeakSummary { get; set; } = "Hãy nghe thêm nhạc để khám phá chân dung âm nhạc của bạn!";
+    }
+
     public static class DatabaseManager
     {
         private static readonly object _initLock = new();
@@ -1247,6 +1267,18 @@ namespace soundapp
             catch { }
         }
 
+        public static void DeleteCachedLyrics(string cacheKey)
+        {
+            if (string.IsNullOrWhiteSpace(cacheKey)) return;
+            try
+            {
+                InitializeDatabase();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM LyricsCache WHERE CacheKey = @Key", new { Key = cacheKey });
+            }
+            catch { }
+        }
+
         // Thư mục Nhạc máy (Local Vault) tách biệt theo từng UserId
         public static List<LocalMusicFolder> GetLocalFolders()
         {
@@ -1510,6 +1542,156 @@ namespace soundapp
             catch { }
 
             return profile;
+        }
+
+        /// <summary>
+        /// Phân tích chuyên sâu Chân dung âm nhạc (Taste DNA): Top nghệ sĩ, bài hát nghe nhiều nhất, và biểu đồ khung giờ nghe.
+        /// </summary>
+        public static ListeningInsights GetUserListeningInsights(int userId)
+        {
+            var res = new ListeningInsights();
+            try
+            {
+                InitializeDatabase();
+                InitializePlaylists();
+                using var connection = new SqliteConnection(GetConnectionString());
+
+                var artistScores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var songCounts = new Dictionary<string, (string Title, string Artist, int Count)>(StringComparer.OrdinalIgnoreCase);
+                int morning = 0, afternoon = 0, evening = 0, night = 0;
+
+                void TallyHour(int h)
+                {
+                    if (h >= 5 && h < 12) morning++;
+                    else if (h >= 12 && h < 18) afternoon++;
+                    else if (h >= 18 && h < 22) evening++;
+                    else night++;
+                }
+
+                void AddArtist(string? a, int w)
+                {
+                    if (IsGenericArtist(a)) return;
+                    string k = a!.Trim();
+                    artistScores[k] = artistScores.TryGetValue(k, out int cur) ? cur + w : w;
+                }
+
+                void AddSong(string? title, string? artist, int w)
+                {
+                    if (string.IsNullOrWhiteSpace(title)) return;
+                    string cleanT = title.Trim();
+                    string cleanA = IsGenericArtist(artist) ? "Sound Studio" : artist!.Trim();
+                    string key = $"{cleanT}|{cleanA}";
+                    if (songCounts.TryGetValue(key, out var cur))
+                        songCounts[key] = (cur.Title, cur.Artist, cur.Count + w);
+                    else
+                        songCounts[key] = (cleanT, cleanA, w);
+                }
+
+                var signals = connection.Query<(string ArtistName, string SongTitle, string SignalType, int HourOfDay)>(
+                    "SELECT ArtistName, SongTitle, SignalType, HourOfDay FROM UserTasteSignals WHERE UserId = @Uid ORDER BY Id DESC LIMIT 300",
+                    new { Uid = userId }).ToList();
+
+                foreach (var s in signals)
+                {
+                    if (s.SignalType == "skip") continue;
+                    int w = s.SignalType == "complete" ? 2 : 1;
+                    AddArtist(s.ArtistName, w);
+                    if (s.SignalType == "play") AddSong(s.SongTitle, s.ArtistName, 1);
+                    TallyHour(s.HourOfDay);
+                    res.TotalEvents++;
+                }
+
+                var history = connection.Query<PlayHistory>(
+                    "SELECT Id, UserId, Title, Url, ThumbnailUrl, CreatedAt FROM PlayHistory WHERE UserId = @Uid ORDER BY CreatedAt DESC LIMIT 50",
+                    new { Uid = userId }).ToList();
+
+                foreach (var h in history)
+                {
+                    AddArtist(h.ArtistName, 2);
+                    AddSong(h.SongTitle, h.ArtistName, 1);
+                    if (signals.Count == 0)
+                    {
+                        TallyHour(h.CreatedAt.Hour);
+                        res.TotalEvents++;
+                    }
+                }
+
+                var favs = connection.Query<PlayHistory>(
+                    "SELECT Id, UserId, Title, Url, ThumbnailUrl, CreatedAt FROM Favorites WHERE UserId = @Uid LIMIT 40",
+                    new { Uid = userId }).ToList();
+                foreach (var f in favs)
+                {
+                    AddArtist(f.ArtistName, 4);
+                    AddSong(f.SongTitle, f.ArtistName, 2);
+                }
+
+                var topArtists = artistScores.OrderByDescending(kv => kv.Value).Take(5).ToList();
+                int maxArt = topArtists.Count > 0 ? Math.Max(1, topArtists[0].Value) : 1;
+                int rank = 1;
+                foreach (var kv in topArtists)
+                {
+                    double pct = kv.Value * 100.0 / maxArt;
+                    res.TopArtists.Add(new InsightBarItem
+                    {
+                        Rank = rank++,
+                        Title = kv.Key,
+                        Value = kv.Value,
+                        ValueLabel = $"{kv.Value} điểm gu",
+                        FillPercent = pct,
+                        BarPixelWidth = Math.Max(14, pct * 2.1)
+                    });
+                }
+
+                var topSongs = songCounts.Values.OrderByDescending(x => x.Count).Take(5).ToList();
+                int maxSong = topSongs.Count > 0 ? Math.Max(1, topSongs[0].Count) : 1;
+                rank = 1;
+                foreach (var s in topSongs)
+                {
+                    double pct = s.Count * 100.0 / maxSong;
+                    res.TopSongs.Add(new InsightBarItem
+                    {
+                        Rank = rank++,
+                        Title = s.Title,
+                        Subtitle = s.Artist,
+                        Value = s.Count,
+                        ValueLabel = $"{s.Count} lượt",
+                        FillPercent = pct,
+                        BarPixelWidth = Math.Max(14, pct * 2.1)
+                    });
+                }
+
+                int totalHours = Math.Max(1, morning + afternoon + evening + night);
+                var rawSlots = new (string Name, string Range, int Count)[]
+                {
+                    ("Sáng", "5h–11h", morning),
+                    ("Chiều", "12h–17h", afternoon),
+                    ("Tối", "18h–21h", evening),
+                    ("Đêm", "22h–4h", night)
+                };
+                int maxSlot = Math.Max(1, rawSlots.Max(x => x.Count));
+                foreach (var sl in rawSlots)
+                {
+                    int pct = (morning + afternoon + evening + night) > 0 ? (int)Math.Round(sl.Count * 100.0 / totalHours) : 0;
+                    res.TimeSlots.Add(new InsightBarItem
+                    {
+                        Title = sl.Name,
+                        Subtitle = sl.Range,
+                        Value = sl.Count,
+                        ValueLabel = $"{pct}%",
+                        FillPercent = sl.Count * 100.0 / maxSlot,
+                        BarPixelWidth = Math.Max(4, (sl.Count * 42.0) / maxSlot) // vertical bar height in px
+                    });
+                }
+
+                if (morning + afternoon + evening + night > 0)
+                {
+                    var best = rawSlots.OrderByDescending(x => x.Count).First();
+                    res.PeakSummary = $"Bạn hay thưởng thức âm nhạc nhất vào buổi {best.Name} ({best.Range})";
+                }
+            }
+            catch { }
+
+            return res;
         }
     }
 }

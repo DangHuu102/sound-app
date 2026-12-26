@@ -217,15 +217,25 @@ namespace soundapp
             RestoreLastTrackSession();
         }
 
+        private void SafeUiAsync(Action action)
+        {
+            try
+            {
+                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+                _ = Dispatcher.InvokeAsync(action);
+            }
+            catch { }
+        }
+
         private void InitGlobalMediaKeys()
         {
             try
             {
                 _mediaKeyService = new GlobalMediaKeyService();
-                _mediaKeyService.PlayPausePressed += () => Dispatcher.Invoke(TogglePlayPause);
-                _mediaKeyService.NextPressed += () => Dispatcher.Invoke(PlayNextTrack);
-                _mediaKeyService.PreviousPressed += () => Dispatcher.Invoke(PlayPreviousTrack);
-                _mediaKeyService.StopPressed += () => Dispatcher.Invoke(() =>
+                _mediaKeyService.PlayPausePressed += () => SafeUiAsync(TogglePlayPause);
+                _mediaKeyService.NextPressed += () => SafeUiAsync(PlayNextTrack);
+                _mediaKeyService.PreviousPressed += () => SafeUiAsync(PlayPreviousTrack);
+                _mediaKeyService.StopPressed += () => SafeUiAsync(() =>
                 {
                     if (_isPlaying) TogglePlayPause();
                 });
@@ -1085,7 +1095,7 @@ namespace soundapp
                     if (forceReload)
                     {
                         string key = $"{LyricsService.CleanSongTitleForLyrics(title).ToLowerInvariant()}|{LyricsService.CleanArtistForLyrics(artist).ToLowerInvariant()}";
-                        DatabaseManager.SaveCachedLyrics(key, null, null, false);
+                        DatabaseManager.DeleteCachedLyrics(key);
                     }
 
                     var res = await LyricsService.GetLyricsAsync(title, artist, src, duration, token);
@@ -2475,9 +2485,9 @@ namespace soundapp
 
             if (e.Exception != null)
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
-                    ShowNotification($"Lỗi phát nhạc: {e.Exception.Message}", "error");
+                    ShowNotification($"Lỗi phát nhạc: {FormatFriendlyError(e.Exception)}", "error");
                     _isPlaying = false;
                     PlayPauseBtn.Tag = "paused";
                     YoutubeStatusText.Text = "LỖI PHÁT ÂM THANH";
@@ -2500,7 +2510,7 @@ namespace soundapp
 
             if (isPremature)
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     ShowNotification("Luồng nhạc bị gián đoạn do kết nối mạng không ổn định.", "warning");
                     _isPlaying = false;
@@ -2512,8 +2522,9 @@ namespace soundapp
                 return;
             }
 
-            Dispatcher.Invoke(() =>
+            SafeUiAsync(() =>
             {
+                if (_isManualStop) return;
                 if (!_hasRecordedCompleteSignal && !string.IsNullOrWhiteSpace(_currentSourceUrl))
                 {
                     _hasRecordedCompleteSignal = true;
@@ -2944,7 +2955,7 @@ namespace soundapp
 
             _audioService.DeviceChanged += (deviceName) =>
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     DeviceNameText.Text = deviceName;
                     ConsoleDeviceShortText.Text = deviceName;
@@ -2957,7 +2968,7 @@ namespace soundapp
 
             _audioService.VolumeChanged += (volume) =>
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     _isUpdatingSlider = true;
                     VolumeSlider.Value = volume;
@@ -3136,19 +3147,19 @@ namespace soundapp
             var contextMenu = new Forms.ContextMenuStrip();
             _trayNowPlayingItem = new Forms.ToolStripMenuItem("♪ Chưa có bài hát đang phát") { Enabled = false };
             _trayPlayPauseItem = new Forms.ToolStripMenuItem("Phát / Tạm dừng");
-            _trayPlayPauseItem.Click += (_, _) => Dispatcher.Invoke(TogglePlayPause);
+            _trayPlayPauseItem.Click += (_, _) => SafeUiAsync(TogglePlayPause);
             var nextItem = new Forms.ToolStripMenuItem("Bài tiếp theo");
-            nextItem.Click += (_, _) => Dispatcher.Invoke(PlayNextTrack);
+            nextItem.Click += (_, _) => SafeUiAsync(PlayNextTrack);
             var prevItem = new Forms.ToolStripMenuItem("Bài trước");
-            prevItem.Click += (_, _) => Dispatcher.Invoke(PlayPreviousTrack);
+            prevItem.Click += (_, _) => SafeUiAsync(PlayPreviousTrack);
             _trayMuteItem = new Forms.ToolStripMenuItem("Tắt tiếng ứng dụng");
-            _trayMuteItem.Click += (_, _) => Dispatcher.Invoke(() => MuteBtn_Click(this, new RoutedEventArgs()));
+            _trayMuteItem.Click += (_, _) => SafeUiAsync(() => MuteBtn_Click(this, new RoutedEventArgs()));
             var miniItem = new Forms.ToolStripMenuItem("Mở khung nổi Mini Player");
-            miniItem.Click += (_, _) => Dispatcher.Invoke(OpenFloatingMiniPlayer);
+            miniItem.Click += (_, _) => SafeUiAsync(OpenFloatingMiniPlayer);
             var openItem = new Forms.ToolStripMenuItem("Mở Sound Studio");
-            openItem.Click += (_, _) => Dispatcher.Invoke(RestoreMainWindowFromTray);
+            openItem.Click += (_, _) => SafeUiAsync(RestoreMainWindowFromTray);
             var exitItem = new Forms.ToolStripMenuItem("Thoát ứng dụng");
-            exitItem.Click += (_, _) => Dispatcher.Invoke(() => Application.Current.Shutdown());
+            exitItem.Click += (_, _) => SafeUiAsync(() => Application.Current.Shutdown());
 
             contextMenu.Items.Add(_trayNowPlayingItem);
             contextMenu.Items.Add(new Forms.ToolStripSeparator());
@@ -3181,7 +3192,7 @@ namespace soundapp
                 Text = "Sound Studio 3.0",
                 ContextMenuStrip = contextMenu
             };
-            _notifyIcon.DoubleClick += (_, _) => Dispatcher.Invoke(RestoreMainWindowFromTray);
+            _notifyIcon.DoubleClick += (_, _) => SafeUiAsync(RestoreMainWindowFromTray);
         }
 
         private void UpdateTrayPlaybackStatus()
@@ -3987,6 +3998,7 @@ namespace soundapp
                     string songToSave = _currentSongTitle;
                     string artistToSave = _currentArtistName;
                     int capturedSessionUid = _currentTrackSessionUid;
+                    bool isAutoRecommend = AutoRecommendCheckBox.IsChecked == true;
                     Task.Run(async () =>
                     {
                         try
@@ -3994,7 +4006,7 @@ namespace soundapp
                             if (!IsCurrentPlayRequest(requestId, token)) return;
                             DatabaseManager.AddHistory(songToSave, artistToSave, targetUrl, finalThumb, capturedSessionUid);
                             DatabaseManager.RecordTasteSignal(songToSave, artistToSave, targetUrl, "play", capturedSessionUid);
-                            _ = Dispatcher.InvokeAsync(() =>
+                            SafeUiAsync(() =>
                             {
                                 if (IsCurrentPlayRequest(requestId, token) && (App.CurrentUser?.Id ?? 0) == capturedSessionUid)
                                 {
@@ -4006,9 +4018,6 @@ namespace soundapp
                                         RefreshActiveTrackHighlights();
                                 }
                             });
-
-                            bool isAutoRecommend = false;
-                            Dispatcher.Invoke(() => isAutoRecommend = AutoRecommendCheckBox.IsChecked == true);
 
                             if (isAutoRecommend)
                             {
@@ -4137,7 +4146,7 @@ namespace soundapp
                 {
                     if (!t.IsCanceled)
                     {
-                        Dispatcher.Invoke(() =>
+                        SafeUiAsync(() =>
                         {
                             _confirmingClearHistory = false;
                             ClearHistoryBtn.Content = "Xóa lịch sử";
@@ -4578,7 +4587,7 @@ namespace soundapp
                     _ = Task.Delay(3500, token).ContinueWith(t =>
                     {
                         if (!t.IsCanceled)
-                            Dispatcher.Invoke(() => _confirmingDeletePlaylistId = null);
+                            SafeUiAsync(() => _confirmingDeletePlaylistId = null);
                     }, TaskScheduler.Default);
                     return;
                 }
@@ -4740,7 +4749,7 @@ namespace soundapp
             _ = Task.Delay(3500, token).ContinueWith(t =>
             {
                 if (!t.IsCanceled)
-                    Dispatcher.Invoke(() => ToastNotification.Visibility = Visibility.Collapsed);
+                    SafeUiAsync(() => ToastNotification.Visibility = Visibility.Collapsed);
             }, TaskScheduler.Default);
         }
 
@@ -5088,7 +5097,7 @@ namespace soundapp
 
                     var progress = new Progress<double>(p =>
                     {
-                        Dispatcher.Invoke(() =>
+                        SafeUiAsync(() =>
                         {
                             double pct = wantsMp3 ? p * 85.0 : p * 100.0;
                             DownloadProgressBar.Value = pct;
@@ -5100,13 +5109,13 @@ namespace soundapp
 
                     if (wantsMp3 && tempM4aPath != null)
                     {
-                        Dispatcher.Invoke(() => DownloadProgressText.Text = "MP3...");
+                        SafeUiAsync(() => DownloadProgressText.Text = "MP3...");
                         await Task.Run(() =>
                         {
                             using var reader = new MediaFoundationReader(tempM4aPath);
                             MediaFoundationEncoder.EncodeToMp3(reader, savePath, desiredBitRate: 192000);
                         }, token);
-                        Dispatcher.Invoke(() =>
+                        SafeUiAsync(() =>
                         {
                             DownloadProgressBar.Value = 100;
                             DownloadProgressText.Text = "100%";

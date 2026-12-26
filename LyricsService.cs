@@ -45,10 +45,14 @@ namespace soundapp
 
         private static readonly Regex LrcTimestampRegex =
             new(@"\[(\d{1,2}):(\d{2})(?:[\.:](\d{1,3}))?\]", RegexOptions.Compiled);
+        private static readonly Regex LrcOffsetTagRegex =
+            new(@"\[offset\s*:\s*([+-]?\d+)\s*\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex LrcMetaTagRegex =
+            new(@"^\[(ti|ar|al|by|au|re|ve|length|offset)\s*:[^\]]*\]$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         static LyricsService()
         {
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("SoundStudio/3.0 (https://github.com/DangHuu102/sound-app)");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("SoundStudio/3.2 (https://github.com/DangHuu102/sound-app)");
         }
 
         public static async Task<LyricsResult> GetLyricsAsync(
@@ -249,9 +253,14 @@ namespace soundapp
 
             var syncedLines = new List<LyricLine>();
             var rawLines = rawText.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+            int lrcOffsetMs = 0;
 
             foreach (var raw in rawLines)
             {
+                var offMatch = LrcOffsetTagRegex.Match(raw);
+                if (offMatch.Success && int.TryParse(offMatch.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedOff))
+                    lrcOffsetMs = Math.Clamp(parsedOff, -15000, 15000);
+
                 var matches = LrcTimestampRegex.Matches(raw);
                 if (matches.Count == 0) continue;
 
@@ -272,9 +281,13 @@ namespace soundapp
                         };
                     }
 
+                    // Theo chuẩn LRC: offset dương dịch timestamp sớm hơn, offset âm dịch muộn hơn
+                    TimeSpan ts = new TimeSpan(0, 0, min, sec, ms) - TimeSpan.FromMilliseconds(lrcOffsetMs);
+                    if (ts < TimeSpan.Zero) ts = TimeSpan.Zero;
+
                     syncedLines.Add(new LyricLine
                     {
-                        Timestamp = new TimeSpan(0, 0, min, sec, ms),
+                        Timestamp = ts,
                         Text = string.IsNullOrWhiteSpace(text) ? "♪  ♪  ♪" : text,
                         HasTimestamp = true
                     });
@@ -295,7 +308,7 @@ namespace soundapp
 
             var plainLines = rawLines
                 .Select(l => l.Trim())
-                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Where(l => !string.IsNullOrWhiteSpace(l) && !LrcMetaTagRegex.IsMatch(l))
                 .Select(l => new LyricLine
                 {
                     Timestamp = TimeSpan.Zero,

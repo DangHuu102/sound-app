@@ -91,15 +91,34 @@ namespace soundapp
             DisplayNameBox.Text = user.DisplayName;
             UniversityBox.Text = user.University ?? "";
             StudentIdBox.Text = user.StudentId ?? "";
+
+            // Tải biểu đồ Chân dung âm nhạc cá nhân (Taste DNA)
+            var insights = DatabaseManager.GetUserListeningInsights(user.Id);
+            InsightsPeakText.Text = insights.PeakSummary;
+            TopArtistsInsightsList.ItemsSource = insights.TopArtists;
+            TopArtistsEmptyText.Visibility = insights.TopArtists.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TopSongsInsightsList.ItemsSource = insights.TopSongs;
+            TopSongsEmptyText.Visibility = insights.TopSongs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TimeSlotsInsightsList.ItemsSource = insights.TimeSlots;
         }
 
         private void SwitchTab_Click(object sender, RoutedEventArgs e)
         {
-            bool showPwd = ReferenceEquals(sender, TabPasswordBtn);
-            TabInfoBtn.Tag = showPwd ? null : "active";
-            TabPasswordBtn.Tag = showPwd ? "active" : null;
-            InfoTabPanel.Visibility = showPwd ? Visibility.Collapsed : Visibility.Visible;
-            PasswordTabPanel.Visibility = showPwd ? Visibility.Visible : Visibility.Collapsed;
+            string mode = ReferenceEquals(sender, TabPasswordBtn)
+                ? "password"
+                : (ReferenceEquals(sender, TabInsightsBtn) ? "insights" : "info");
+            SelectProfileTab(mode);
+        }
+
+        public void SelectProfileTab(string mode)
+        {
+            TabInfoBtn.Tag = mode == "info" ? "active" : null;
+            TabInsightsBtn.Tag = mode == "insights" ? "active" : null;
+            TabPasswordBtn.Tag = mode == "password" ? "active" : null;
+
+            InfoTabPanel.Visibility = mode == "info" ? Visibility.Visible : Visibility.Collapsed;
+            InsightsTabPanel.Visibility = mode == "insights" ? Visibility.Visible : Visibility.Collapsed;
+            PasswordTabPanel.Visibility = mode == "password" ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void SaveProfile_Click(object sender, RoutedEventArgs e)
