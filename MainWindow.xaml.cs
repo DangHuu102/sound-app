@@ -77,6 +77,19 @@ namespace soundapp
         private readonly TextBlock[] _eqValueLabels = new TextBlock[10];
         private readonly Dictionary<string, Button> _eqPresetButtons = new(StringComparer.OrdinalIgnoreCase);
         private bool _isUpdatingEqUi = true;
+        private bool _isUpdatingSpatialUi = true;
+        private float _preAmpDb = 0f;
+        private float _stereoWidth = 1.0f;
+        private float _balance = 0f;
+
+        // Global Hardware Media Keys + Rich System Tray Controls + Session Resume
+        private GlobalMediaKeyService? _mediaKeyService;
+        private Forms.ToolStripMenuItem? _trayNowPlayingItem;
+        private Forms.ToolStripMenuItem? _trayPlayPauseItem;
+        private Forms.ToolStripMenuItem? _trayMuteItem;
+        private double _pendingResumePositionSeconds = 0.0;
+        private int _seekTickSaveCounter = 0;
+        private CancellationTokenSource? _localScanCts;
 
         // Real-time 20-bar FFT Visualizer & Ambient Palette
         private const int SpectrumBarCount = 20;
@@ -163,6 +176,7 @@ namespace soundapp
             BuildFftSpectrumBars();
             BuildAudioLabEqControls();
             _isUpdatingEqUi = false;
+            _isUpdatingSpatialUi = false;
             LoadPersistedAudioPrefs();
 
             _queueItems.CollectionChanged += (_, _) => UpdateQueueEmptyState();
@@ -179,10 +193,31 @@ namespace soundapp
             _seekTimer.Tick += SeekTimer_Tick;
             _visualizerTimer.Tick += VisualizerTimer_Tick;
             PlaybackStateChanged += SyncVisualizerTimerState;
+            PlaybackStateChanged += UpdateTrayPlaybackStatus;
+
+            SourceInitialized += (_, _) => InitGlobalMediaKeys();
 
             SetupTrayIcon();
             InitAudioDevice();
             UpdateUserUI();
+            RestoreLastTrackSession();
+        }
+
+        private void InitGlobalMediaKeys()
+        {
+            try
+            {
+                _mediaKeyService = new GlobalMediaKeyService();
+                _mediaKeyService.PlayPausePressed += () => Dispatcher.Invoke(TogglePlayPause);
+                _mediaKeyService.NextPressed += () => Dispatcher.Invoke(PlayNextTrack);
+                _mediaKeyService.PreviousPressed += () => Dispatcher.Invoke(PlayPreviousTrack);
+                _mediaKeyService.StopPressed += () => Dispatcher.Invoke(() =>
+                {
+                    if (_isPlaying) TogglePlayPause();
+                });
+                _mediaKeyService.Attach(this);
+            }
+            catch { }
         }
 
         // =====================================================================
@@ -338,7 +373,83 @@ namespace soundapp
                 }
             }
 
+            if (float.TryParse(DatabaseManager.GetUserPref("preamp", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedPre))
+                _preAmpDb = Math.Clamp(savedPre, -6f, 6f);
+            if (float.TryParse(DatabaseManager.GetUserPref("width", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedWidth))
+                _stereoWidth = Math.Clamp(savedWidth, 0f, 1.6f);
+            if (float.TryParse(DatabaseManager.GetUserPref("balance", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedBal))
+                _balance = Math.Clamp(savedBal, -1f, 1f);
+            SyncSpatialUiFromState();
+
             ApplyEqPreset(savedPreset, savePref: false);
+        }
+
+        private void SyncSpatialUiFromState()
+        {
+            if (PreAmpSlider == null || StereoWidthSlider == null || BalanceSlider == null) return;
+            _isUpdatingSpatialUi = true;
+            PreAmpSlider.Value = _preAmpDb;
+            StereoWidthSlider.Value = _stereoWidth;
+            BalanceSlider.Value = _balance;
+            UpdateSpatialLabels();
+            _isUpdatingSpatialUi = false;
+        }
+
+        private void UpdateSpatialLabels()
+        {
+            if (PreAmpValueText != null)
+                PreAmpValueText.Text = _preAmpDb >= 0 ? $"+{_preAmpDb:0.0} dB" : $"{_preAmpDb:0.0} dB";
+
+            if (StereoWidthValueText != null)
+            {
+                int pct = (int)Math.Round(_stereoWidth * 100);
+                string tag = pct <= 5 ? "Mono" : (pct >= 115 ? "3D Rộng" : "Tự nhiên");
+                StereoWidthValueText.Text = $"{pct}% ({tag})";
+            }
+
+            if (BalanceValueText != null)
+            {
+                int bpct = (int)Math.Round(_balance * 100);
+                BalanceValueText.Text = Math.Abs(bpct) <= 2 ? "Giữa (0)" : (bpct < 0 ? $"Trái {Math.Abs(bpct)}%" : $"Phải {bpct}%");
+            }
+        }
+
+        private void SpatialDspSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingSpatialUi || PreAmpSlider == null) return;
+            _preAmpDb = (float)Math.Clamp(PreAmpSlider.Value, -6.0, 6.0);
+            _stereoWidth = (float)Math.Clamp(StereoWidthSlider.Value, 0.0, 1.6);
+            _balance = (float)Math.Clamp(BalanceSlider.Value, -1.0, 1.0);
+
+            if (_dspPipeline != null)
+            {
+                _dspPipeline.PreAmpDb = _preAmpDb;
+                _dspPipeline.StereoWidth = _stereoWidth;
+                _dspPipeline.Balance = _balance;
+            }
+
+            UpdateSpatialLabels();
+            DatabaseManager.SetUserPref("preamp", _preAmpDb.ToString("0.0", CultureInfo.InvariantCulture));
+            DatabaseManager.SetUserPref("width", _stereoWidth.ToString("0.00", CultureInfo.InvariantCulture));
+            DatabaseManager.SetUserPref("balance", _balance.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+
+        private void ResetSpatialBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _preAmpDb = 0f;
+            _stereoWidth = 1.0f;
+            _balance = 0f;
+            if (_dspPipeline != null)
+            {
+                _dspPipeline.PreAmpDb = 0f;
+                _dspPipeline.StereoWidth = 1.0f;
+                _dspPipeline.Balance = 0f;
+            }
+            SyncSpatialUiFromState();
+            DatabaseManager.SetUserPref("preamp", "0.0");
+            DatabaseManager.SetUserPref("width", "1.00");
+            DatabaseManager.SetUserPref("balance", "0.00");
+            ShowNotification("Đã đặt lại không gian âm thanh về chuẩn tự nhiên.", "info");
         }
 
         private void SaveEqPrefs()
@@ -1529,6 +1640,54 @@ namespace soundapp
             RefreshLibraryList();
             RefreshLocalVault();
             LoadHistory();
+            if (!_isPlaying && string.IsNullOrEmpty(_soundFilePath))
+                RestoreLastTrackSession();
+        }
+
+        private void SaveCurrentTrackSessionSnapshot()
+        {
+            if (string.IsNullOrWhiteSpace(_currentSourceUrl) || _currentSongTitle == "Chưa có bài hát đang phát")
+                return;
+            double pos = CurrentPosition.TotalSeconds;
+            DatabaseManager.SaveLastTrackForUser(
+                _currentSourceUrl,
+                _currentSongTitle,
+                _currentArtistName,
+                _currentThumbnailUrl ?? "",
+                pos,
+                _currentSessionUserId >= 0 ? _currentSessionUserId : (App.CurrentUser?.Id ?? 0));
+        }
+
+        private void RestoreLastTrackSession()
+        {
+            try
+            {
+                var last = DatabaseManager.LoadLastTrackForUser();
+                if (last == null || string.IsNullOrWhiteSpace(last.Value.Url)) return;
+
+                // Nếu là tệp cục bộ đã bị xóa khỏi ổ đĩa -> bỏ qua
+                bool isHttp = TryGetHttpUri(last.Value.Url, out _);
+                if (!isHttp && !File.Exists(last.Value.Url)) return;
+
+                _currentSourceUrl = last.Value.Url;
+                _currentYoutubeUrl = isHttp && Uri.TryCreate(last.Value.Url, UriKind.Absolute, out var u) && IsYouTubeUrl(u)
+                    ? last.Value.Url
+                    : null;
+                _currentThumbnailUrl = last.Value.ThumbUrl;
+                _pendingResumePositionSeconds = last.Value.PositionSeconds;
+                _soundFilePath = null; // Sẽ mở luồng tươi khi bấm Play / Space
+
+                SetNowPlayingMetadata(last.Value.Title, last.Value.Artist);
+                SetNowPlayingArtwork(last.Value.ThumbUrl);
+                YoutubeStatusText.Text = _pendingResumePositionSeconds > 3
+                    ? $"TIẾP TỤC {FormatTime(TimeSpan.FromSeconds(_pendingResumePositionSeconds))}"
+                    : "SẴN SÀNG TIẾP TỤC";
+                CurrentTimeText.Text = FormatTime(TimeSpan.FromSeconds(_pendingResumePositionSeconds));
+                UpdateTrackActionStates();
+                RefreshActiveTrackHighlights();
+                UpdateTrayPlaybackStatus();
+            }
+            catch { }
         }
 
         private void OpenProfile_Click(object sender, RoutedEventArgs e)
@@ -1720,7 +1879,10 @@ namespace soundapp
                     _mfReader.ToSampleProvider(),
                     _eqGainsDb,
                     _eqEnabled,
-                    _isAppMuted ? 0f : _appVolume);
+                    _isAppMuted ? 0f : _appVolume,
+                    _preAmpDb,
+                    _stereoWidth,
+                    _balance);
 
                 // Ưu tiên phát qua WasapiPlayer (zero-copy + MMCSS) đúng thiết bị loa/tai nghe đã chọn; tự fallback WaveOut nếu cần
                 IWavePlayer? player = null;
@@ -1995,6 +2157,13 @@ namespace soundapp
                     UpdateActiveLyricLine(current);
                     PlaybackPositionChanged?.Invoke(current, total);
 
+                    // Lưu mốc phát định kỳ mỗi ~10 giây để khôi phục ngay sau khi tắt mở lại app
+                    if (++_seekTickSaveCounter >= 50)
+                    {
+                        _seekTickSaveCounter = 0;
+                        SaveCurrentTrackSessionSnapshot();
+                    }
+
                     if (!_hasRecordedCompleteSignal && total.TotalSeconds > 30 && current.TotalSeconds >= total.TotalSeconds * 0.60
                         && !string.IsNullOrWhiteSpace(_currentSourceUrl))
                     {
@@ -2050,6 +2219,30 @@ namespace soundapp
                 CurrentTimeText.Text = FormatTime(TimeSpan.FromSeconds(e.NewValue));
         }
 
+        private void SeekSlider_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (SeekSlider == null || !SeekSlider.IsEnabled || SeekSlider.ActualWidth <= 4 || SeekSlider.Maximum <= 1)
+            {
+                if (SeekHoverBubble != null) SeekHoverBubble.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            Point pos = e.GetPosition(SeekSlider);
+            double ratio = Math.Clamp(pos.X / SeekSlider.ActualWidth, 0.0, 1.0);
+            double previewSec = ratio * SeekSlider.Maximum;
+            SeekHoverTimeText.Text = FormatTime(TimeSpan.FromSeconds(previewSec));
+            SeekHoverBubble.Visibility = Visibility.Visible;
+
+            double bubbleW = SeekHoverBubble.ActualWidth > 10 ? SeekHoverBubble.ActualWidth : 44;
+            double clampedX = Math.Clamp(pos.X - bubbleW * 0.5, 0, Math.Max(0, SeekSlider.ActualWidth - bubbleW));
+            SeekHoverTransform.X = clampedX;
+        }
+
+        private void SeekSlider_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (SeekHoverBubble != null) SeekHoverBubble.Visibility = Visibility.Collapsed;
+        }
+
         public void CommitSeek(double targetSeconds)
         {
             if (_mfReader == null || !_mfReader.CanSeek) return;
@@ -2059,6 +2252,7 @@ namespace soundapp
                 if (total <= 0) return;
 
                 double clamped = Math.Clamp(targetSeconds, 0, Math.Max(0, total - 0.35));
+                _dspPipeline?.TriggerAntiClickFadeIn();
                 _mfReader.CurrentTime = TimeSpan.FromSeconds(clamped);
                 CurrentTimeText.Text = FormatTime(_mfReader.CurrentTime);
                 UpdateActiveLyricLine(_mfReader.CurrentTime);
@@ -2244,8 +2438,43 @@ namespace soundapp
                 });
             };
 
+            _audioService.DevicesTopologyChanged += (needsRecover) =>
+            {
+                Dispatcher.InvokeAsync(async () =>
+                {
+                    PopulateOutputDevicesComboBox();
+                    if (needsRecover && !string.IsNullOrEmpty(_soundFilePath) && _mfReader != null)
+                    {
+                        bool wasPlaying = _isPlaying;
+                        TimeSpan resumePos = CurrentPosition;
+                        await HotSwapAudioDeviceAsync(_soundFilePath, resumePos, wasPlaying);
+                        ShowNotification("Phát hiện thay đổi tai nghe/loa — đã tự động chuyển thiết bị phát mượt mà!", "info");
+                    }
+                });
+            };
+
             PopulateOutputDevicesComboBox();
             _audioService.RefreshCurrentDevice();
+        }
+
+        private async Task HotSwapAudioDeviceAsync(string streamUrl, TimeSpan resumePos, bool keepPlaying)
+        {
+            _playCts?.Cancel();
+            _playCts?.Dispose();
+            _playCts = new CancellationTokenSource();
+            var token = _playCts.Token;
+            var requestId = Interlocked.Increment(ref _playRequestId);
+
+            bool ok = await OpenAndPlayAudioAsync(streamUrl, requestId, token, seekToPosition: resumePos, showError: true);
+            if (ok && !keepPlaying && IsCurrentPlayRequest(requestId, token))
+            {
+                _waveOut?.Pause();
+                _isPlaying = false;
+                PlayPauseBtn.Tag = "paused";
+                YoutubeStatusText.Text = "TẠM DỪNG";
+                _seekTimer.Stop();
+                NotifyPlaybackStateChanged();
+            }
         }
 
         private void PopulateOutputDevicesComboBox()
@@ -2285,22 +2514,12 @@ namespace soundapp
             _audioService.SelectOutputDevice(dev.Id);
             DatabaseManager.SetUserPref("audio_device", dev.Id);
 
-            // Chuyển nóng thiết bị phát mà vẫn giữ nguyên đúng giây đang nghe!
+            // Chuyển nóng thiết bị phát không xung đột luồng mà vẫn giữ nguyên đúng giây đang nghe!
             if (!string.IsNullOrEmpty(_soundFilePath) && _mfReader != null)
             {
                 bool wasPlaying = _isPlaying;
                 TimeSpan resumePos = CurrentPosition;
-                var cts = new CancellationTokenSource();
-                bool ok = await OpenAndPlayAudioAsync(_soundFilePath, 0, cts.Token, seekToPosition: resumePos, showError: true);
-                if (ok && !wasPlaying)
-                {
-                    _waveOut?.Pause();
-                    _isPlaying = false;
-                    PlayPauseBtn.Tag = "paused";
-                    YoutubeStatusText.Text = "TẠM DỪNG";
-                    _seekTimer.Stop();
-                    NotifyPlaybackStateChanged();
-                }
+                await HotSwapAudioDeviceAsync(_soundFilePath, resumePos, wasPlaying);
             }
 
             ShowNotification($"Đã chuyển âm thanh sang: {dev.Name}", "info");
@@ -2387,11 +2606,30 @@ namespace soundapp
         private void SetupTrayIcon()
         {
             var contextMenu = new Forms.ContextMenuStrip();
+            _trayNowPlayingItem = new Forms.ToolStripMenuItem("♪ Chưa có bài hát đang phát") { Enabled = false };
+            _trayPlayPauseItem = new Forms.ToolStripMenuItem("Phát / Tạm dừng");
+            _trayPlayPauseItem.Click += (_, _) => Dispatcher.Invoke(TogglePlayPause);
+            var nextItem = new Forms.ToolStripMenuItem("Bài tiếp theo");
+            nextItem.Click += (_, _) => Dispatcher.Invoke(PlayNextTrack);
+            var prevItem = new Forms.ToolStripMenuItem("Bài trước");
+            prevItem.Click += (_, _) => Dispatcher.Invoke(PlayPreviousTrack);
+            _trayMuteItem = new Forms.ToolStripMenuItem("Tắt tiếng ứng dụng");
+            _trayMuteItem.Click += (_, _) => Dispatcher.Invoke(() => MuteBtn_Click(this, new RoutedEventArgs()));
+            var miniItem = new Forms.ToolStripMenuItem("Mở khung nổi Mini Player");
+            miniItem.Click += (_, _) => Dispatcher.Invoke(OpenFloatingMiniPlayer);
             var openItem = new Forms.ToolStripMenuItem("Mở Sound Studio");
-            openItem.Click += (_, _) => RestoreMainWindowFromTray();
+            openItem.Click += (_, _) => Dispatcher.Invoke(RestoreMainWindowFromTray);
             var exitItem = new Forms.ToolStripMenuItem("Thoát ứng dụng");
-            exitItem.Click += (_, _) => Application.Current.Shutdown();
+            exitItem.Click += (_, _) => Dispatcher.Invoke(() => Application.Current.Shutdown());
 
+            contextMenu.Items.Add(_trayNowPlayingItem);
+            contextMenu.Items.Add(new Forms.ToolStripSeparator());
+            contextMenu.Items.Add(_trayPlayPauseItem);
+            contextMenu.Items.Add(nextItem);
+            contextMenu.Items.Add(prevItem);
+            contextMenu.Items.Add(_trayMuteItem);
+            contextMenu.Items.Add(new Forms.ToolStripSeparator());
+            contextMenu.Items.Add(miniItem);
             contextMenu.Items.Add(openItem);
             contextMenu.Items.Add(new Forms.ToolStripSeparator());
             contextMenu.Items.Add(exitItem);
@@ -2415,7 +2653,28 @@ namespace soundapp
                 Text = "Sound Studio 3.0",
                 ContextMenuStrip = contextMenu
             };
-            _notifyIcon.DoubleClick += (_, _) => RestoreMainWindowFromTray();
+            _notifyIcon.DoubleClick += (_, _) => Dispatcher.Invoke(RestoreMainWindowFromTray);
+        }
+
+        private void UpdateTrayPlaybackStatus()
+        {
+            if (_notifyIcon == null) return;
+            try
+            {
+                string shortTitle = string.IsNullOrWhiteSpace(_currentSongTitle) || _currentSongTitle == "Chưa có bài hát đang phát"
+                    ? "Sound Studio 3.0"
+                    : $"{(_isPlaying ? "▶ " : "⏸ ")}{_currentSongTitle} — {_currentArtistName}";
+
+                // Giới hạn WinForms NotifyIcon.Text tối đa 63 ký tự
+                _notifyIcon.Text = shortTitle.Length > 62 ? shortTitle.Substring(0, 61) + "…" : shortTitle;
+                if (_trayNowPlayingItem != null)
+                    _trayNowPlayingItem.Text = shortTitle.Length > 48 ? shortTitle.Substring(0, 47) + "…" : shortTitle;
+                if (_trayPlayPauseItem != null)
+                    _trayPlayPauseItem.Text = _isPlaying ? "Tạm dừng" : "Phát tiếp";
+                if (_trayMuteItem != null)
+                    _trayMuteItem.Text = _isAppMuted ? "Bật tiếng ứng dụng" : "Tắt tiếng ứng dụng";
+            }
+            catch { }
         }
 
         private void RestoreMainWindowFromTray()
@@ -2552,6 +2811,100 @@ namespace soundapp
             }
         }
 
+        private void TrackRow_RightClick(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.DataContext is not DisplayTrackRow row || string.IsNullOrWhiteSpace(row.UrlOrQuery))
+                return;
+
+            e.Handled = true;
+            var menu = new ContextMenu();
+
+            var playNow = new MenuItem { Header = "Phát ngay" };
+            playNow.Click += (_, _) =>
+            {
+                RecordSkipIfEarly();
+                PushCurrentToPreviousStack();
+                _ = PlayTrackAsync(row.UrlOrQuery, row.SongTitle, row.ArtistName, row.SafeThumbnailUrl);
+            };
+            menu.Items.Add(playNow);
+
+            var playNext = new MenuItem { Header = "Phát tiếp theo (Đầu hàng chờ)" };
+            playNext.Click += (_, _) =>
+            {
+                var existing = _queueItems.FirstOrDefault(q => string.Equals(q.YoutubeUrl, row.UrlOrQuery, StringComparison.OrdinalIgnoreCase));
+                if (existing != null) _queueItems.Remove(existing);
+                _queueItems.Insert(0, new TrackItem
+                {
+                    Title = row.SongTitle,
+                    ArtistName = row.ArtistName,
+                    YoutubeUrl = row.UrlOrQuery,
+                    ThumbnailUrl = row.SafeThumbnailUrl ?? ""
+                });
+                ShowNotification($"Sẽ phát tiếp theo: '{row.SongTitle}'", "info");
+            };
+            menu.Items.Add(playNext);
+
+            var addQueue = new MenuItem { Header = "Thêm vào cuối hàng chờ" };
+            addQueue.Click += (_, _) => AddRowToQueue_Click(fe, new RoutedEventArgs());
+            menu.Items.Add(addQueue);
+
+            menu.Items.Add(new Separator());
+
+            var aiRadio = new MenuItem { Header = "AI Radio tương tự bài này", Tag = "new" };
+            aiRadio.Click += (_, _) =>
+            {
+                string prompt = $"nhạc tương tự bài {row.SongTitle} của {row.ArtistName} cùng phong cách và năng lượng";
+                _ = SearchByAiMoodToTableAsync(prompt);
+            };
+            menu.Items.Add(aiRadio);
+
+            var addPl = new MenuItem { Header = "Lưu vào Playlist..." };
+            addPl.Click += (_, _) => ShowAddTrackToPlaylistMenu(fe, row.SongTitle, row.ArtistName, row.UrlOrQuery, row.SafeThumbnailUrl ?? "");
+            menu.Items.Add(addPl);
+
+            var favItem = new MenuItem { Header = row.IsFavorited ? "Bỏ khỏi Yêu thích ♥" : "Thêm vào Yêu thích ♥" };
+            favItem.Click += (_, _) => ToggleRowFavorite_Click(fe, new RoutedEventArgs());
+            menu.Items.Add(favItem);
+
+            menu.Items.Add(new Separator());
+
+            if (File.Exists(row.UrlOrQuery))
+            {
+                var openDir = new MenuItem { Header = "Mở thư mục chứa tệp" };
+                openDir.Click += (_, _) =>
+                {
+                    try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{row.UrlOrQuery}\""); } catch { }
+                };
+                menu.Items.Add(openDir);
+            }
+            else
+            {
+                var copyUrl = new MenuItem { Header = "Sao chép liên kết bài hát" };
+                copyUrl.Click += (_, _) =>
+                {
+                    try
+                    {
+                        Clipboard.SetText(row.UrlOrQuery);
+                        ShowNotification("Đã sao chép liên kết bài hát vào bộ nhớ tạm.", "info");
+                    }
+                    catch { }
+                };
+                menu.Items.Add(copyUrl);
+            }
+
+            if (row.CanRemoveFromPlaylist)
+            {
+                menu.Items.Add(new Separator());
+                var delItem = new MenuItem { Header = "Xóa khỏi danh sách này" };
+                delItem.Click += (_, _) => RemoveTrackRow_Click(fe, new RoutedEventArgs());
+                menu.Items.Add(delItem);
+            }
+
+            menu.PlacementTarget = fe;
+            menu.Placement = PlacementMode.MousePoint;
+            menu.IsOpen = true;
+        }
+
         private void AddQueueTrackToPlaylist_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
@@ -2656,62 +3009,90 @@ namespace soundapp
         }
 
         // =====================================================================
-        // LOCAL MUSIC VAULT (PERSISTENT WATCHED FOLDERS + FORMAT SCANNER)
+        // LOCAL MUSIC VAULT (ID3/FLAC/M4A METADATA + EMBEDDED COVER SCANNER)
         // =====================================================================
         private void RefreshLocalVault()
         {
+            _localScanCts?.Cancel();
+            _localScanCts?.Dispose();
+            _localScanCts = new CancellationTokenSource();
+            var token = _localScanCts.Token;
+
             var folders = DatabaseManager.GetLocalFolders();
             LocalFoldersList.ItemsSource = folders;
 
-            var favSet = DatabaseManager.GetFavoriteUrlSet();
-            var rows = new List<DisplayTrackRow>();
-            int idx = 1;
-
-            foreach (var folder in folders)
+            if (folders.Count == 0)
             {
-                if (!Directory.Exists(folder.FolderPath)) continue;
-                try
-                {
-                    var files = Directory.EnumerateFiles(folder.FolderPath, "*.*", SearchOption.AllDirectories)
-                        .Where(f => SupportedMediaExtensions.Contains(Path.GetExtension(f)))
-                        .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase);
-
-                    foreach (var file in files)
-                    {
-                        var fi = new FileInfo(file);
-                        string rawName = Path.GetFileNameWithoutExtension(file);
-                        var meta = DatabaseManager.ParseMetadata(rawName);
-                        string ext = Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
-                        double mb = fi.Length / (1024.0 * 1024.0);
-
-                        rows.Add(new DisplayTrackRow
-                        {
-                            Index = idx++,
-                            SongTitle = string.IsNullOrWhiteSpace(meta.SongTitle) ? rawName : meta.SongTitle,
-                            ArtistName = meta.Artist == "Unknown Artist" ? folder.FolderName : meta.Artist,
-                            AlbumOrSource = $"{ext} • {mb:0.0} MB",
-                            DurationText = ext,
-                            UrlOrQuery = file,
-                            SafeThumbnailUrl = null,
-                            IsCurrentlyPlaying = !string.IsNullOrEmpty(_currentSourceUrl) &&
-                                string.Equals(file, _currentSourceUrl, StringComparison.OrdinalIgnoreCase),
-                            IsFavorited = favSet.Contains(file),
-                            CanRemoveFromPlaylist = false
-                        });
-                        if (rows.Count >= 1500) break;
-                    }
-                }
-                catch { }
-                if (rows.Count >= 1500) break;
+                _allLocalVaultRows = new List<DisplayTrackRow>();
+                LocalFilterBox.Text = "";
+                LocalTracksList.ItemsSource = _allLocalVaultRows;
+                LocalVaultEmptyState.Visibility = Visibility.Visible;
+                LocalVaultStatsText.Text = "Quản lý thư mục MP3 / FLAC / M4A / WAV cục bộ (lưu riêng theo từng tài khoản)";
+                return;
             }
 
-            _allLocalVaultRows = rows;
-            LocalFilterBox.Text = "";
-            LocalTracksList.ItemsSource = _allLocalVaultRows;
-            LocalVaultEmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            LocalVaultStatsText.Text = folders.Count > 0
-                ? $"{folders.Count} thư mục đang theo dõi • {rows.Count} tệp âm thanh cục bộ"
-                : "Quản lý thư mục MP3 / FLAC / M4A / WAV cục bộ (lưu riêng theo từng tài khoản)";
+            LocalVaultStatsText.Text = $"Đang đọc thẻ ID3/FLAC & ảnh bìa từ {folders.Count} thư mục...";
+            var favSet = DatabaseManager.GetFavoriteUrlSet();
+            string? activeUrl = _currentSourceUrl;
+
+            _ = Task.Run(() =>
+            {
+                var rows = new List<DisplayTrackRow>();
+                int idx = 1;
+
+                foreach (var folder in folders)
+                {
+                    if (token.IsCancellationRequested) return;
+                    if (!Directory.Exists(folder.FolderPath)) continue;
+                    try
+                    {
+                        var files = Directory.EnumerateFiles(folder.FolderPath, "*.*", SearchOption.AllDirectories)
+                            .Where(f => SupportedMediaExtensions.Contains(Path.GetExtension(f)))
+                            .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase);
+
+                        foreach (var file in files)
+                        {
+                            if (token.IsCancellationRequested) return;
+                            var fi = new FileInfo(file);
+                            var tag = LocalMetadataReader.ReadMetadata(file, includeDuration: true);
+                            string ext = Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+                            double mb = fi.Length / (1024.0 * 1024.0);
+                            string albumOrFmt = !string.IsNullOrWhiteSpace(tag.Album)
+                                ? $"{tag.Album} • {ext}"
+                                : $"{ext} • {mb:0.0} MB";
+
+                            rows.Add(new DisplayTrackRow
+                            {
+                                Index = idx++,
+                                SongTitle = string.IsNullOrWhiteSpace(tag.Title) ? Path.GetFileNameWithoutExtension(file) : tag.Title,
+                                ArtistName = string.IsNullOrWhiteSpace(tag.Artist) ? folder.FolderName : tag.Artist,
+                                AlbumOrSource = albumOrFmt,
+                                DurationText = tag.Duration.TotalSeconds > 1 ? FormatTime(tag.Duration) : ext,
+                                UrlOrQuery = file,
+                                SafeThumbnailUrl = LocalMetadataReader.BuildLocalArtUri(file),
+                                IsCurrentlyPlaying = !string.IsNullOrEmpty(activeUrl) &&
+                                    string.Equals(file, activeUrl, StringComparison.OrdinalIgnoreCase),
+                                IsFavorited = favSet.Contains(file),
+                                CanRemoveFromPlaylist = false
+                            });
+                            if (rows.Count >= 1500) break;
+                        }
+                    }
+                    catch { }
+                    if (rows.Count >= 1500) break;
+                }
+
+                if (token.IsCancellationRequested) return;
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    _allLocalVaultRows = rows;
+                    LocalFilterBox.Text = "";
+                    LocalTracksList.ItemsSource = _allLocalVaultRows;
+                    LocalVaultEmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    LocalVaultStatsText.Text = $"{folders.Count} thư mục đang theo dõi • {rows.Count} tệp âm thanh cục bộ (ID3/FLAC/M4A)";
+                });
+            }, token);
         }
 
         private void AddLocalFolder_Click(object sender, RoutedEventArgs e)
@@ -2932,9 +3313,11 @@ namespace soundapp
                 else if (isLocalFile)
                 {
                     streamUrl = targetUrl;
-                    title = Path.GetFileNameWithoutExtension(targetUrl);
+                    var localTag = await Task.Run(() => LocalMetadataReader.ReadMetadata(targetUrl, includeDuration: false), token);
+                    title = !string.IsNullOrWhiteSpace(localTag.Title) ? localTag.Title : Path.GetFileNameWithoutExtension(targetUrl);
                     if (string.IsNullOrWhiteSpace(title)) title = Path.GetFileName(targetUrl);
-                    author = "Nhạc trên máy";
+                    author = !string.IsNullOrWhiteSpace(localTag.Artist) ? localTag.Artist : "Nhạc trên máy";
+                    thumbUrl = LocalMetadataReader.BuildLocalArtUri(targetUrl);
                     codecLabel = Path.GetExtension(targetUrl).TrimStart('.').ToUpperInvariant();
                 }
                 else if (isUrl)
@@ -3449,6 +3832,83 @@ namespace soundapp
             }
         }
 
+        private void ExportPlaylistBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeLibraryItem == null || _activePlaylistRows.Count == 0)
+            {
+                ShowNotification("Danh sách hiện đang trống, không có bài hát để xuất.", "warning");
+                return;
+            }
+
+            string safeName = string.Join("_", _activeLibraryItem.Name.Split(Path.GetInvalidFileNameChars()));
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Xuất danh sách phát chuẩn M3U8",
+                Filter = "Danh sách phát M3U8 (*.m3u8)|*.m3u8|Danh sách phát M3U (*.m3u)|*.m3u",
+                FileName = safeName + ".m3u8"
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                try
+                {
+                    PlaylistSerializer.ExportToM3U8(dlg.FileName, _activeLibraryItem.Name, _activePlaylistRows);
+                    ShowNotification($"Đã xuất {_activePlaylistRows.Count} bài hát ra tệp '{Path.GetFileName(dlg.FileName)}'!", "info");
+                }
+                catch (Exception ex)
+                {
+                    ShowNotification($"Lỗi xuất playlist: {ex.Message}", "error");
+                }
+            }
+        }
+
+        private void ImportPlaylistBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Nhập danh sách phát (.m3u8 / .m3u)",
+                Filter = "Danh sách phát (*.m3u8;*.m3u)|*.m3u8;*.m3u|Tất cả tệp (*.*)|*.*"
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                try
+                {
+                    var (suggestedName, tracks) = PlaylistSerializer.ImportFromM3U8(dlg.FileName);
+                    if (tracks.Count == 0)
+                    {
+                        ShowNotification("Không tìm thấy bài hát hợp lệ trong tệp danh sách phát này.", "warning");
+                        return;
+                    }
+
+                    string finalName = suggestedName;
+                    int suffix = 2;
+                    while (DatabaseManager.PlaylistExists(finalName))
+                        finalName = $"{suggestedName} ({suffix++})";
+
+                    DatabaseManager.CreatePlaylist(finalName);
+                    var created = DatabaseManager.GetPlaylists()
+                        .FirstOrDefault(p => string.Equals(p.Name, finalName, StringComparison.OrdinalIgnoreCase));
+
+                    if (created != null)
+                    {
+                        int added = 0;
+                        foreach (var t in tracks)
+                        {
+                            if (DatabaseManager.AddTrackToPlaylist(created.Id, $"{t.SongTitle}\n{t.ArtistName}", t.UrlOrPath, t.ThumbnailUrl))
+                                added++;
+                        }
+                        RefreshLibraryList();
+                        ShowNotification($"Đã nhập thành công {added} bài hát vào Playlist '{created.Name}'!", "info");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ShowNotification($"Lỗi nhập playlist: {ex.Message}", "error");
+                }
+            }
+        }
+
         private void PlayAllPlaylistBtn_Click(object sender, RoutedEventArgs e)
         {
             if (_activeLibraryItem == null || _activePlaylistRows.Count == 0)
@@ -3683,6 +4143,17 @@ namespace soundapp
         {
             if (string.IsNullOrEmpty(_soundFilePath))
             {
+                // Nếu vừa mở app và đã khôi phục bài nghe gần nhất -> phát tiếp từ đúng mốc giây đã lưu!
+                if (!string.IsNullOrWhiteSpace(_currentSourceUrl))
+                {
+                    double resumeAt = _pendingResumePositionSeconds;
+                    _pendingResumePositionSeconds = 0;
+                    await PlayTrackAsync(_currentSourceUrl, _currentSongTitle, _currentArtistName, _currentThumbnailUrl);
+                    if (resumeAt > 2.0 && _mfReader != null && _mfReader.CanSeek && resumeAt < _mfReader.TotalTime.TotalSeconds - 3)
+                        CommitSeek(resumeAt);
+                    return;
+                }
+
                 if (!string.IsNullOrWhiteSpace(YoutubeUrlTextBox.Text))
                 {
                     LoadYoutubeButton_Click(sender, e);
@@ -3699,14 +4170,14 @@ namespace soundapp
                 PlayPauseBtn.Tag = "paused";
                 YoutubeStatusText.Text = "TẠM DỪNG";
                 _seekTimer.Stop();
+                SaveCurrentTrackSessionSnapshot();
                 NotifyPlaybackStateChanged();
             }
             else
             {
                 if (_waveOut == null || _mfReader == null)
                 {
-                    var cts = new CancellationTokenSource();
-                    await OpenAndPlayAudioAsync(_soundFilePath, 0, cts.Token, showError: true);
+                    await HotSwapAudioDeviceAsync(_soundFilePath, TimeSpan.Zero, keepPlaying: true);
                     return;
                 }
                 try
@@ -3716,8 +4187,11 @@ namespace soundapp
                 }
                 catch { }
 
-                if (_dspPipeline != null && !_isSleepFadingOut)
-                    _dspPipeline.FadeMultiplier = 1.0f;
+                if (_dspPipeline != null)
+                {
+                    if (!_isSleepFadingOut) _dspPipeline.FadeMultiplier = 1.0f;
+                    _dspPipeline.TriggerAntiClickFadeIn();
+                }
 
                 _waveOut.Play();
                 _isPlaying = true;
@@ -3733,12 +4207,39 @@ namespace soundapp
             ".mp3", ".mp4", ".wav", ".m4a", ".flac", ".aac", ".wma", ".ogg"
         };
 
+        private void ToggleShortcutsOverlay_Click(object sender, RoutedEventArgs e)
+        {
+            ShortcutsOverlay.Visibility = ShortcutsOverlay.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+
+        private void ShortcutsOverlay_BackdropClick(object sender, MouseButtonEventArgs e)
+        {
+            ShortcutsOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        private void ShortcutsCard_EatClick(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             bool isTyping = Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is PasswordBox;
 
+            if (e.Key == Key.F1)
+            {
+                ToggleShortcutsOverlay_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape)
             {
+                if (ShortcutsOverlay.Visibility == Visibility.Visible)
+                {
+                    ShortcutsOverlay.Visibility = Visibility.Collapsed;
+                    e.Handled = true;
+                    return;
+                }
                 if (SleepTimerPopup.IsOpen)
                 {
                     SleepTimerPopup.IsOpen = false;
@@ -4058,6 +4559,7 @@ namespace soundapp
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            SaveCurrentTrackSessionSnapshot();
             _visualizerTimer.Stop();
             _seekTimer.Stop();
             _playCts?.Cancel();
@@ -4066,7 +4568,9 @@ namespace soundapp
             _toastCts?.Cancel();
             _confirmCts?.Cancel();
             _downloadCts?.Cancel();
+            _localScanCts?.Cancel();
             StopAudio();
+            _mediaKeyService?.Dispose();
             _audioService?.Dispose();
             _notifyIcon.Dispose();
             _customTrayIcon?.Dispose();

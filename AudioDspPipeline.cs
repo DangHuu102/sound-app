@@ -67,9 +67,16 @@ namespace soundapp
 
         private volatile float _volume = 1.0f;
         private volatile float _fadeMultiplier = 1.0f;
+        private volatile float _preAmpLinear = 1.0f;
+        private volatile float _stereoWidth = 1.0f;  // 0.0 = Mono, 1.0 = Natural, 1.6 = Wide 3D Stage
+        private volatile float _balance = 0.0f;      // -1.0 = Full Left, 0.0 = Center, +1.0 = Full Right
         private volatile float _peakLeft = 0f;
         private volatile float _peakRight = 0f;
         private volatile bool _limiterActive = false;
+
+        // 35ms Anti-Click Micro-Fade Ramp (chống tiếng lộp bộp DC khi bắt đầu phát / tiếp tục / tua)
+        private int _antiClickTotalFrames;
+        private volatile int _antiClickPosFrames;
 
         public WaveFormat WaveFormat => _source.WaveFormat;
 
@@ -85,6 +92,24 @@ namespace soundapp
             set => _fadeMultiplier = Math.Clamp(value, 0f, 1f);
         }
 
+        public float PreAmpDb
+        {
+            get => 20f * MathF.Log10(MathF.Max(_preAmpLinear, 1e-4f));
+            set => _preAmpLinear = MathF.Pow(10f, Math.Clamp(value, -6f, 6f) / 20f);
+        }
+
+        public float StereoWidth
+        {
+            get => _stereoWidth;
+            set => _stereoWidth = Math.Clamp(value, 0f, 1.6f);
+        }
+
+        public float Balance
+        {
+            get => _balance;
+            set => _balance = Math.Clamp(value, -1f, 1f);
+        }
+
         public bool EqEnabled
         {
             get => _eqEnabled;
@@ -93,13 +118,30 @@ namespace soundapp
 
         public bool LimiterEngaged => _limiterActive;
 
-        public AudioDspPipeline(ISampleProvider source, float[]? initialGainsDb = null, bool eqEnabled = true, float initialVolume = 1.0f)
+        public void TriggerAntiClickFadeIn()
+        {
+            _antiClickPosFrames = 0;
+        }
+
+        public AudioDspPipeline(
+            ISampleProvider source,
+            float[]? initialGainsDb = null,
+            bool eqEnabled = true,
+            float initialVolume = 1.0f,
+            float preAmpDb = 0f,
+            float stereoWidth = 1.0f,
+            float balance = 0f)
         {
             _source = source;
             _channels = Math.Max(1, source.WaveFormat.Channels);
             _sampleRate = Math.Max(8000, source.WaveFormat.SampleRate);
             _eqEnabled = eqEnabled;
             _volume = Math.Clamp(initialVolume, 0f, 1.5f);
+            PreAmpDb = preAmpDb;
+            StereoWidth = stereoWidth;
+            Balance = balance;
+            _antiClickTotalFrames = Math.Max(128, (int)(_sampleRate * 0.035f)); // 35ms smooth ramp
+            _antiClickPosFrames = 0;
 
             _filters = new BiQuadFilter[_channels, 10];
             if (initialGainsDb != null && initialGainsDb.Length == 10)
@@ -185,7 +227,13 @@ namespace soundapp
                 return samplesRead;
             }
 
-            float gain = _volume * _fadeMultiplier;
+            float gain = _volume * _fadeMultiplier * _preAmpLinear;
+            float width = _stereoWidth;
+            float bal = _balance;
+            float leftBalGain = bal > 0f ? 1f - bal : 1f;
+            float rightBalGain = bal < 0f ? 1f + bal : 1f;
+            bool needSpatial = _channels == 2 && (MathF.Abs(width - 1f) > 0.01f || MathF.Abs(bal) > 0.01f);
+
             bool applyEq = _eqEnabled;
             bool hasNonZeroEq = false;
 
@@ -201,10 +249,7 @@ namespace soundapp
                 }
             }
 
-            float maxL = 0f;
-            float maxR = 0f;
-            bool clipped = false;
-
+            // 1. Áp dụng 10-Band Biquad EQ (nếu bật)
             if (applyEq && hasNonZeroEq)
             {
                 lock (_eqLock)
@@ -218,53 +263,79 @@ namespace soundapp
                             if (MathF.Abs(_bandGains[b]) > 0.05f)
                                 s = _filters[ch, b].Transform(s);
                         }
-
-                        s *= gain;
-                        // Soft-Clip Peak Limiter (bảo vệ ngưỡng > 0.92 tránh vỡ tiếng kỹ thuật số)
-                        if (MathF.Abs(s) > 0.92f)
-                        {
-                            s = 0.92f * MathF.Tanh(s / 0.92f);
-                            clipped = true;
-                        }
                         buffer[n] = s;
                     }
                 }
             }
-            else
-            {
-                for (int n = 0; n < samplesRead; n++)
-                {
-                    float s = buffer[n] * gain;
-                    if (MathF.Abs(s) > 0.95f)
-                    {
-                        s = 0.95f * MathF.Tanh(s / 0.95f);
-                        clipped = true;
-                    }
-                    buffer[n] = s;
-                }
-            }
 
-            _limiterActive = clipped;
-
-            // Ghi mẫu mono vào ring-buffer FFT & đo mức đỉnh Stereo VU
+            // 2. M/S Stereo Width + L/R Balance + Volume + 35ms Anti-Click Ramp + Soft-Clip Peak Limiter
+            float maxL = 0f;
+            float maxR = 0f;
+            bool clipped = false;
+            int rampPos = _antiClickPosFrames;
+            int rampTotal = _antiClickTotalFrames;
             int frameStep = _channels;
+
             lock (_fftLock)
             {
                 for (int i = 0; i + frameStep - 1 < samplesRead; i += frameStep)
                 {
-                    float left = buffer[i];
-                    float right = _channels > 1 ? buffer[i + 1] : left;
-                    float absL = MathF.Abs(left);
-                    float absR = MathF.Abs(right);
-                    if (absL > maxL) maxL = absL;
-                    if (absR > maxR) maxR = absR;
+                    float ramp = rampPos < rampTotal ? (rampPos++ / (float)rampTotal) : 1f;
+                    float totalGain = gain * ramp;
 
-                    float mono = 0.5f * (left + right);
-                    _fftRing[_fftWritePos] = mono;
-                    _fftWritePos = (_fftWritePos + 1) & (FftLength - 1);
+                    if (_channels == 2)
+                    {
+                        float l = buffer[i];
+                        float r = buffer[i + 1];
+
+                        if (needSpatial)
+                        {
+                            float mid = 0.5f * (l + r);
+                            float side = 0.5f * (l - r) * width;
+                            l = (mid + side) * leftBalGain;
+                            r = (mid - side) * rightBalGain;
+                        }
+
+                        l *= totalGain;
+                        r *= totalGain;
+
+                        if (MathF.Abs(l) > 0.92f) { l = 0.92f * MathF.Tanh(l / 0.92f); clipped = true; }
+                        if (MathF.Abs(r) > 0.92f) { r = 0.92f * MathF.Tanh(r / 0.92f); clipped = true; }
+
+                        buffer[i] = l;
+                        buffer[i + 1] = r;
+
+                        float absL = MathF.Abs(l);
+                        float absR = MathF.Abs(r);
+                        if (absL > maxL) maxL = absL;
+                        if (absR > maxR) maxR = absR;
+
+                        _fftRing[_fftWritePos] = 0.5f * (l + r);
+                        _fftWritePos = (_fftWritePos + 1) & (FftLength - 1);
+                    }
+                    else
+                    {
+                        float monoAcc = 0f;
+                        for (int ch = 0; ch < _channels; ch++)
+                        {
+                            float s = buffer[i + ch] * totalGain;
+                            if (MathF.Abs(s) > 0.92f) { s = 0.92f * MathF.Tanh(s / 0.92f); clipped = true; }
+                            buffer[i + ch] = s;
+                            monoAcc += s;
+                        }
+                        float mono = monoAcc / _channels;
+                        float absM = MathF.Abs(mono);
+                        if (absM > maxL) maxL = absM;
+                        if (absM > maxR) maxR = absM;
+
+                        _fftRing[_fftWritePos] = mono;
+                        _fftWritePos = (_fftWritePos + 1) & (FftLength - 1);
+                    }
                 }
             }
 
+            _antiClickPosFrames = rampPos;
+            _limiterActive = clipped;
             _peakLeft = Math.Clamp(maxL, 0f, 1f);
             _peakRight = Math.Clamp(maxR, 0f, 1f);
 

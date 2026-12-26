@@ -95,25 +95,25 @@ namespace soundapp
                 string body = $@"
 <!DOCTYPE html>
 <html>
-<body style='font-family: Segoe UI, Arial, sans-serif; background-color: #0B0914; color: white; padding: 30px;'>
-    <div style='max-width: 480px; margin: auto; background: #161324; border-radius: 16px; padding: 40px; border: 1px solid #2e2a4a;'>
-        <div style='text-align: center; margin-bottom: 30px;'>
-            <h1 style='color: #8B5CF6; font-size: 28px; letter-spacing: 3px; margin: 0;'>SOUND STUDIO</h1>
-            <p style='color: #A1A1AA; margin: 6px 0 0 0; font-size: 13px;'>Trải nghiệm âm thanh đỉnh cao</p>
+<body style='font-family: Segoe UI, Arial, sans-serif; background-color: #080A0F; color: #F8FAFC; padding: 30px;'>
+    <div style='max-width: 480px; margin: auto; background: #121621; border-radius: 16px; padding: 38px; border: 1px solid #26314A;'>
+        <div style='text-align: center; margin-bottom: 26px;'>
+            <h1 style='color: #38BDF8; font-size: 26px; letter-spacing: 3px; margin: 0;'>SOUND STUDIO</h1>
+            <p style='color: #94A3B8; margin: 6px 0 0 0; font-size: 13px;'>Spatial Acoustic Studio &amp; AI DJ</p>
         </div>
-        <h3 style='color: white; text-align: center;'>Kích hoạt tài khoản của bạn</h3>
-        <p style='color: #8783a2; text-align: center;'>Nhập mã OTP bên dưới để hoàn tất đăng ký:</p>
-        <div style='text-align: center; margin: 30px 0;'>
-            <span style='background: #251b4d; color: #9B4DFF; font-size: 36px; font-weight: bold;
-                         letter-spacing: 12px; padding: 15px 30px; border-radius: 10px;
-                         border: 2px solid #9B4DFF;'>{otpCode}</span>
+        <h3 style='color: #F8FAFC; text-align: center; margin: 0 0 8px 0;'>Xác thực tài khoản của bạn</h3>
+        <p style='color: #94A3B8; text-align: center; font-size: 13px;'>Nhập mã OTP 6 chữ số bên dưới để hoàn tất:</p>
+        <div style='text-align: center; margin: 28px 0;'>
+            <span style='background: #17203A; color: #38BDF8; font-size: 34px; font-weight: bold;
+                         letter-spacing: 10px; padding: 14px 28px; border-radius: 12px;
+                         border: 1.5px solid #6366F1;'>{otpCode}</span>
         </div>
-        <p style='color: #8783a2; text-align: center; font-size: 12px;'>
-            Mã này có hiệu lực trong <strong style='color: white;'>10 phút</strong>.<br/>
-            Nếu bạn không đăng ký Sound Studio, hãy bỏ qua email này.
+        <p style='color: #94A3B8; text-align: center; font-size: 12px;'>
+            Mã này có hiệu lực trong <strong style='color: #F8FAFC;'>10 phút</strong>.<br/>
+            Nếu bạn không thực hiện yêu cầu này trên Sound Studio, hãy bỏ qua email này.
         </p>
-        <hr style='border-color: #2e2a4a; margin: 30px 0;'/>
-        <p style='color: #8783a2; text-align: center; font-size: 11px;'>© 2026 Sound Studio</p>
+        <hr style='border-color: #212940; margin: 26px 0;'/>
+        <p style='color: #64748B; text-align: center; font-size: 11px;'>© 2026 Sound Studio 3.0</p>
     </div>
 </body>
 </html>";

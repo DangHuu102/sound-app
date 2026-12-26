@@ -470,6 +470,30 @@ namespace soundapp
             return (playlists, favorites, history);
         }
 
+        public static (int Playlists, int Favorites, int HistoryCount, int LocalFolders, int CompletedPlays) GetUserExtendedStats(int userId)
+        {
+            using var connection = new SqliteConnection(GetConnectionString());
+            int playlists = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Playlists WHERE UserId = @Id", new { Id = userId });
+            int favorites = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM Favorites WHERE UserId = @Id", new { Id = userId });
+            int history = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM PlayHistory WHERE UserId = @Id", new { Id = userId });
+            int folders = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM LocalFolders WHERE UserId = @Id", new { Id = userId });
+            int completed = connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM UserTasteSignals WHERE UserId = @Id AND SignalType = 'complete'", new { Id = userId });
+            return (playlists, favorites, history, folders, completed);
+        }
+
+        public static bool ResetOwnTasteProfile(int userId)
+        {
+            if (App.CurrentUser == null || App.CurrentUser.Id != userId)
+                return false;
+            try
+            {
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Execute("DELETE FROM UserTasteSignals WHERE UserId = @Id", new { Id = userId });
+                return true;
+            }
+            catch { return false; }
+        }
+
         public static (bool Ok, string Message) UpdateOwnProfile(int userId, string displayName, string university, string studentId)
         {
             if (App.CurrentUser == null || App.CurrentUser.Id != userId)
@@ -561,6 +585,8 @@ namespace soundapp
                 connection.Execute("DELETE FROM Playlists WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM Favorites WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM PlayHistory WHERE UserId = @Id", new { Id = userId }, tran);
+                connection.Execute("DELETE FROM UserTasteSignals WHERE UserId = @Id", new { Id = userId }, tran);
+                connection.Execute("DELETE FROM LocalFolders WHERE UserId = @Id", new { Id = userId }, tran);
                 connection.Execute("DELETE FROM Users WHERE Id = @Id", new { Id = userId }, tran);
                 tran.Commit();
                 return true;
@@ -631,6 +657,30 @@ namespace soundapp
 
             using var connection = new SqliteConnection(GetConnectionString());
             return connection.Execute("DELETE FROM StreamCache");
+        }
+
+        public static int GetLyricsCacheCount()
+        {
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return 0;
+            try
+            {
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.QueryFirstOrDefault<int>("SELECT COUNT(1) FROM LyricsCache");
+            }
+            catch { return 0; }
+        }
+
+        public static int ClearAllLyricsCache()
+        {
+            if (App.CurrentUser?.CanAccessManagement != true)
+                return 0;
+            try
+            {
+                using var connection = new SqliteConnection(GetConnectionString());
+                return connection.Execute("DELETE FROM LyricsCache");
+            }
+            catch { return 0; }
         }
 
         public static User? Login(string emailOrUsername, string password)
@@ -1117,6 +1167,31 @@ namespace soundapp
                     new { Key = "pref_" + key, Value = value ?? "" });
             }
             catch { }
+        }
+
+        public static void SaveLastTrackForUser(string url, string title, string artist, string thumbUrl, double positionSeconds, int? userIdOverride = null)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            int uid = userIdOverride ?? CurrentUserId;
+            string prefix = $"last_{uid}_";
+            SetUserPref(prefix + "url", url);
+            SetUserPref(prefix + "title", title ?? "");
+            SetUserPref(prefix + "artist", artist ?? "");
+            SetUserPref(prefix + "thumb", thumbUrl ?? "");
+            SetUserPref(prefix + "pos", Math.Max(0, positionSeconds).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static (string Url, string Title, string Artist, string ThumbUrl, double PositionSeconds)? LoadLastTrackForUser(int? userIdOverride = null)
+        {
+            int uid = userIdOverride ?? CurrentUserId;
+            string prefix = $"last_{uid}_";
+            string url = GetUserPref(prefix + "url", "");
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            string title = GetUserPref(prefix + "title", "");
+            string artist = GetUserPref(prefix + "artist", "Sound Studio");
+            string thumb = GetUserPref(prefix + "thumb", "");
+            double.TryParse(GetUserPref(prefix + "pos", "0"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pos);
+            return (url, title, artist, thumb, Math.Max(0, pos));
         }
 
         // Bộ nhớ đệm Lời bài hát (LyricsCache)

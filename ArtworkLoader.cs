@@ -134,7 +134,14 @@ namespace soundapp
             if (img != null)
             {
                 if (_cache.Count >= MaxCacheEntries)
-                    _cache.Clear();
+                {
+                    int removed = 0;
+                    foreach (var k in _cache.Keys)
+                    {
+                        if (_cache.TryRemove(k, out _) && ++removed >= 45)
+                            break;
+                    }
+                }
                 _cache[cacheKey] = img;
             }
 
@@ -145,11 +152,18 @@ namespace soundapp
         {
             try
             {
-                byte[] bytes;
+                byte[]? bytes;
+                bool isLocalArt = url.StartsWith("localart://", StringComparison.OrdinalIgnoreCase);
                 bool isHttp = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                            || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
-                if (!isHttp && File.Exists(url))
+                if (isLocalArt)
+                {
+                    string audioPath = url.Substring("localart://".Length);
+                    bytes = LocalMetadataReader.ExtractEmbeddedCoverBytes(audioPath);
+                    if (bytes == null) return null;
+                }
+                else if (!isHttp && File.Exists(url))
                 {
                     bytes = await File.ReadAllBytesAsync(url);
                 }

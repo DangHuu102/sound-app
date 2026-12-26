@@ -15,23 +15,75 @@ namespace soundapp
         public override string ToString() => DisplayName;
     }
 
+    /// <summary>
+    /// Quản lý thiết bị đầu ra WASAPI và tự động phát hiện rút/cắm tai nghe, loa Bluetooth (MMDeviceNotificationClient).
+    /// </summary>
     public sealed class AudioDeviceService : IDisposable
     {
         private readonly MMDeviceEnumerator _enumerator;
+        private readonly MMDeviceNotificationClient? _notificationClient;
         private MMDevice? _currentDevice;
         private string? _selectedDeviceId;
         private readonly object _lock = new();
+        private bool _disposed = false;
+        private long _lastNotifyTick = 0;
 
         public event Action<string>? DeviceChanged;
         public event Action<float>? VolumeChanged;
         public event Action<bool>? MuteChanged;
+        public event Action<bool>? DevicesTopologyChanged; // bool = selectedDeviceLostOrDefaultChanged
 
         public string? SelectedDeviceId => _selectedDeviceId;
 
         public AudioDeviceService()
         {
             _enumerator = new MMDeviceEnumerator();
+            try
+            {
+                _notificationClient = _enumerator.CreateNotificationClient();
+                _notificationClient.DeviceAdded += (_, _) => RaiseTopologyDebounced(false);
+                _notificationClient.DeviceRemoved += (_, e) => HandleDeviceRemovedOrInactive(e.DeviceId);
+                _notificationClient.DeviceStateChanged += (_, e) =>
+                {
+                    if (e.NewState != DeviceState.Active)
+                        HandleDeviceRemovedOrInactive(e.DeviceId);
+                    else
+                        RaiseTopologyDebounced(false);
+                };
+                _notificationClient.DefaultDeviceChanged += (_, e) =>
+                {
+                    if (e.Flow != DataFlow.Render || e.Role != Role.Multimedia) return;
+                    bool followingDefault = string.IsNullOrWhiteSpace(_selectedDeviceId);
+                    RaiseTopologyDebounced(followingDefault);
+                };
+            }
+            catch { }
+
             RefreshCurrentDevice();
+        }
+
+        private void HandleDeviceRemovedOrInactive(string? deviceId)
+        {
+            bool lostActive = !string.IsNullOrWhiteSpace(_selectedDeviceId)
+                && !string.IsNullOrWhiteSpace(deviceId)
+                && string.Equals(_selectedDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+
+            if (lostActive)
+            {
+                lock (_lock) _selectedDeviceId = null;
+            }
+            RaiseTopologyDebounced(lostActive);
+        }
+
+        private void RaiseTopologyDebounced(bool needsPlaybackRecover)
+        {
+            if (_disposed) return;
+            long now = Environment.TickCount64;
+            if (now - _lastNotifyTick < 350 && !needsPlaybackRecover) return;
+            _lastNotifyTick = now;
+
+            RefreshCurrentDevice();
+            DevicesTopologyChanged?.Invoke(needsPlaybackRecover);
         }
 
         public List<AudioOutputDeviceInfo> GetActiveOutputDevices()
@@ -39,6 +91,7 @@ namespace soundapp
             var list = new List<AudioOutputDeviceInfo>();
             lock (_lock)
             {
+                if (_disposed) return list;
                 try
                 {
                     string defaultId = "";
@@ -77,6 +130,7 @@ namespace soundapp
         {
             lock (_lock)
             {
+                if (_disposed) return null;
                 try
                 {
                     if (!string.IsNullOrWhiteSpace(_selectedDeviceId))
@@ -113,6 +167,7 @@ namespace soundapp
         {
             lock (_lock)
             {
+                if (_disposed) return;
                 try
                 {
                     _currentDevice?.Dispose();
@@ -152,6 +207,7 @@ namespace soundapp
         {
             lock (_lock)
             {
+                if (_disposed) return;
                 try
                 {
                     if (_currentDevice != null)
@@ -169,6 +225,7 @@ namespace soundapp
         {
             lock (_lock)
             {
+                if (_disposed) return;
                 try
                 {
                     if (_currentDevice != null)
@@ -190,6 +247,9 @@ namespace soundapp
         {
             lock (_lock)
             {
+                if (_disposed) return;
+                _disposed = true;
+                try { _notificationClient?.Dispose(); } catch { }
                 _currentDevice?.Dispose();
                 _currentDevice = null;
                 _enumerator.Dispose();
