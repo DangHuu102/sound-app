@@ -94,6 +94,7 @@ namespace soundapp
         private TimeSpan? _abLoopEnd;
         private string? _prefetchedNextUrl;
         private int _prefetchInFlight = 0;
+        private int _autoHealAttempts = 0;
 
         // Global Hardware Media Keys + Rich System Tray Controls + Session Resume
         private GlobalMediaKeyService? _mediaKeyService;
@@ -758,7 +759,7 @@ namespace soundapp
             if (StereoWidthValueText != null)
             {
                 int pct = (int)Math.Round(_stereoWidth * 100);
-                string tag = pct <= 5 ? "Mono" : (pct >= 115 ? "3D Rộng" : "Tự nhiên");
+                string tag = pct <= 5 ? "Mono" : (pct >= 115 ? "3D" : "Chuẩn");
                 StereoWidthValueText.Text = $"{pct}% ({tag})";
             }
 
@@ -2618,6 +2619,12 @@ namespace soundapp
             var profileWin = new AccountProfileWindow { Owner = this };
             profileWin.ShowDialog();
             UpdateUserUI();
+            if (profileWin.ProfileUpdated)
+            {
+                RebuildEqPresetChips();
+                RefreshLibraryList();
+                RefreshLocalVault();
+            }
         }
 
         private void AdminPanelBtn_Click(object sender, RoutedEventArgs e)
@@ -2956,12 +2963,14 @@ namespace soundapp
             }
 
             bool isPremature = false;
+            TimeSpan droppedAt = TimeSpan.Zero;
             try
             {
                 if (_mfReader != null && _mfReader.TotalTime.TotalSeconds > 0 &&
                     _mfReader.CurrentTime.TotalSeconds < _mfReader.TotalTime.TotalSeconds - 5)
                 {
                     isPremature = true;
+                    droppedAt = _mfReader.CurrentTime;
                 }
             }
             catch { }
@@ -2970,6 +2979,19 @@ namespace soundapp
             {
                 SafeUiAsync(() =>
                 {
+                    // Tự động hồi phục luồng YouTube bị hết hạn / chập chờn giữa bài (tối đa 2 lần) mà không mất vị trí đang nghe!
+                    if (!string.IsNullOrWhiteSpace(_currentYoutubeUrl) && _autoHealAttempts < 2)
+                    {
+                        _autoHealAttempts++;
+                        string ytUrl = _currentYoutubeUrl;
+                        string sTitle = _currentSongTitle;
+                        string sArtist = _currentArtistName;
+                        string sThumb = _currentThumbnailUrl ?? "";
+                        ShowNotification($"Luồng mạng chập chờn — đang tự động kết nối lại tại {FormatTime(droppedAt)}...", "info");
+                        _ = AutoHealDroppedYoutubeStreamAsync(ytUrl, sTitle, sArtist, sThumb, droppedAt);
+                        return;
+                    }
+
                     ShowNotification("Luồng nhạc bị gián đoạn do kết nối mạng không ổn định.", "warning");
                     _isPlaying = false;
                     PlayPauseBtn.Tag = "paused";
@@ -4201,6 +4223,7 @@ namespace soundapp
                 if (!IsCurrentPlayRequest(requestId, token)) return;
                 ResetAbLoop();
                 _prefetchedNextUrl = null;
+                _autoHealAttempts = 0;
                 LoadAudioBtn.IsEnabled = false;
                 YoutubeStatusText.Text = "ĐANG XỬ LÝ...";
             });
@@ -4531,6 +4554,44 @@ namespace soundapp
                         YoutubeStatusText.Text = _isPlaying ? "ĐANG PHÁT" : "SẴN SÀNG PHÁT";
                 });
             }
+        }
+
+        private async Task AutoHealDroppedYoutubeStreamAsync(string ytUrl, string title, string artist, string thumbUrl, TimeSpan resumeAt)
+        {
+            try
+            {
+                DatabaseManager.RemoveStreamCache(ytUrl);
+                var vid = VideoId.TryParse(ytUrl);
+                if (!vid.HasValue) return;
+
+                _playCts?.Cancel();
+                _playCts?.Dispose();
+                _playCts = new CancellationTokenSource();
+                var token = _playCts.Token;
+                var requestId = Interlocked.Increment(ref _playRequestId);
+
+                var manifest = await _youtube.Videos.Streams.GetManifestAsync(vid.Value, token);
+                IStreamInfo? info = (IStreamInfo?)manifest.GetAudioOnlyStreams()
+                    .Where(s => s.Container.Name == "mp4" || s.Container.Name == "m4a")
+                    .OrderByDescending(s => s.Bitrate)
+                    .FirstOrDefault()
+                    ?? manifest.GetMuxedStreams()
+                        .Where(s => s.Container.Name == "mp4")
+                        .OrderByDescending(s => s.Bitrate)
+                        .FirstOrDefault();
+
+                if (info == null || string.IsNullOrWhiteSpace(info.Url) || !IsCurrentPlayRequest(requestId, token))
+                    return;
+
+                DatabaseManager.SaveStreamUrl(ytUrl, info.Url);
+                _soundFilePath = info.Url;
+                bool ok = await OpenAndPlayAudioAsync(info.Url, requestId, token, seekToPosition: resumeAt, showError: true);
+                if (ok)
+                {
+                    SafeUiAsync(() => ShowNotification($"Đã khôi phục luồng '{title}' mượt mà tại {FormatTime(resumeAt)}!", "info"));
+                }
+            }
+            catch { }
         }
 
         private bool IsCurrentPlayRequest(long requestId, CancellationToken token) =>
@@ -5408,6 +5469,46 @@ namespace soundapp
             else if (e.Key == Key.Left && Keyboard.Modifiers == ModifierKeys.None && _mfReader != null)
             {
                 CommitSeek(CurrentPosition.TotalSeconds - 5.0);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Up && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                AdjustAppVolume(0.05);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                AdjustAppVolume(-0.05);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                MuteBtn_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                ToggleCurrentFavorite();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                RepeatBtn_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                ShuffleBtn_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == Key.OemOpenBrackets && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                SetPointA_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == Key.OemCloseBrackets && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                SetPointB_Click(this, new RoutedEventArgs());
                 e.Handled = true;
             }
         }

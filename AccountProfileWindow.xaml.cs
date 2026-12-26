@@ -203,6 +203,61 @@ namespace soundapp
             }
         }
 
+        private void ExportLibraryBackup_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null) return;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Sao lưu toàn bộ thư viện Sound Studio",
+                Filter = "Bản sao lưu Sound Studio (*.json)|*.json",
+                FileName = $"SoundStudio_Backup_{App.CurrentUser.DisplayName}_{DateTime.Now:yyyyMMdd}.json"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                try
+                {
+                    var (pl, fav, eq) = LibraryBackupService.ExportUserLibraryToFile(dlg.FileName);
+                    InsightsFeedbackText.Text = $"Đã sao lưu thành công {pl} playlist, {fav} bài yêu thích và {eq} cấu hình EQ cá nhân!";
+                    InsightsFeedbackText.Foreground = (Brush)Application.Current.FindResource("SuccessBrush");
+                    InsightsFeedbackText.Visibility = Visibility.Visible;
+                }
+                catch (Exception ex)
+                {
+                    InsightsFeedbackText.Text = $"Lỗi sao lưu: {ex.Message}";
+                    InsightsFeedbackText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
+                    InsightsFeedbackText.Visibility = Visibility.Visible;
+                }
+            }
+        }
+
+        private void ImportLibraryBackup_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null) return;
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Khôi phục thư viện Sound Studio (.json)",
+                Filter = "Bản sao lưu Sound Studio (*.json)|*.json|Tất cả tệp (*.*)|*.*"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                try
+                {
+                    var (pl, tracks, fav, eq) = LibraryBackupService.ImportUserLibraryFromFile(dlg.FileName);
+                    ProfileUpdated = true;
+                    LoadProfileData();
+                    InsightsFeedbackText.Text = $"Đã khôi phục: +{pl} playlist, +{tracks} bài hát, +{fav} yêu thích, +{eq} cấu hình EQ!";
+                    InsightsFeedbackText.Foreground = (Brush)Application.Current.FindResource("SuccessBrush");
+                    InsightsFeedbackText.Visibility = Visibility.Visible;
+                }
+                catch (Exception ex)
+                {
+                    InsightsFeedbackText.Text = $"Lỗi khôi phục bản sao lưu: {ex.Message}";
+                    InsightsFeedbackText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
+                    InsightsFeedbackText.Visibility = Visibility.Visible;
+                }
+            }
+        }
+
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

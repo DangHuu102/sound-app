@@ -243,6 +243,27 @@
                     </Border>
                 </Grid>
 
+                <!-- Portable Library Backup & Restore Bar -->
+                <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Text="Sao lưu &amp; Di chuyển thư viện (.json)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                            <TextBlock Text="Xuất toàn bộ Playlist, Yêu thích &amp; EQ cá nhân" FontSize="10.5"
+                                       Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,1,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="Sao lưu" Click="ExportLibraryBackup_Click" Style="{StaticResource SecondaryBtn}" Padding="10,5" FontSize="11.5" Margin="0,0,6,0"/>
+                            <Button Content="Khôi phục" Click="ImportLibraryBackup_Click" Style="{StaticResource PrimaryBtn}" Padding="10,5" FontSize="11.5"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="InsightsFeedbackText" FontSize="11.5" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,8"/>
+
                 <Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryBtn}" HorizontalAlignment="Left"/>
             </StackPanel>
 
