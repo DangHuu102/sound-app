@@ -767,7 +767,9 @@
                                     <TextBlock x:Name="YoutubeStatusText" Text="SẴN SÀNG PHÁT" FontSize="9.5" FontWeight="Bold"
                                                Foreground="#38BDF8"/>
                                 </Border>
-                                <Border Background="#181F30" BorderBrush="#26314A" BorderThickness="1" CornerRadius="6" Padding="7,2.5" Margin="6,0,0,0">
+                                <Border Background="#181F30" BorderBrush="#26314A" BorderThickness="1" CornerRadius="6" Padding="7,2.5" Margin="6,0,0,0"
+                                        Cursor="Hand" MouseLeftButtonDown="InspectCurrentTrack_Click"
+                                        ToolTip="Bấm để xem thông số kỹ thuật bài hát &amp; Signal Path">
                                     <TextBlock x:Name="SignalPathText" Text="DSP 32-bit" FontSize="9.5" FontWeight="SemiBold"
                                                FontFamily="Cascadia Mono, Consolas, Segoe UI" Foreground="#94A3B8"/>
                                 </Border>
@@ -1736,19 +1738,24 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Inline Playlist Search + Sort Controls -->
+                            <!-- Inline Playlist Search + Sort + Dedupe Controls -->
                             <Grid Grid.Row="1" Margin="22,0,22,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="PlaylistFilterBox" Grid.Column="0" Style="{StaticResource ModernTextBox}"
-                                         Height="32" FontSize="12" Padding="12,0" Margin="0,0,8,0"
+                                         Height="32" FontSize="12" Padding="12,0" Margin="0,0,7,0"
                                          Tag="Tìm bài hát trong danh sách này..." TextChanged="PlaylistFilterBox_TextChanged"/>
                                 <Button x:Name="PlaylistSortBtn" Grid.Column="1" Content="Sắp xếp: Mặc định"
                                         Click="CyclePlaylistSort_Click" Style="{StaticResource SecondaryBtn}"
-                                        Height="32" Padding="11,0" FontSize="11.5"
+                                        Height="32" Padding="10,0" FontSize="11.5" Margin="0,0,6,0"
                                         ToolTip="Đổi thứ tự sắp xếp: Mặc định → Tên A–Z → Nghệ sĩ A–Z"/>
+                                <Button x:Name="DedupePlaylistBtn" Grid.Column="2" Content="Lọc trùng"
+                                        Click="DedupePlaylistBtn_Click" Style="{StaticResource SecondaryBtn}"
+                                        Height="32" Padding="10,0" FontSize="11.5" Visibility="Collapsed"
+                                        ToolTip="Tự động quét và xóa các bài hát trùng lặp trong Playlist này"/>
                             </Grid>
 
                             <Grid Grid.Row="2" Margin="22,0,22,16">
@@ -2125,19 +2132,47 @@
                                     <!-- Loudness Normalization (Auto-Leveling RMS -14 dBFS) -->
                                     <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,10,0,0">
                                         <Grid>
-                                            <StackPanel VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="Tự động cân bằng âm lượng (Loudness Leveler -14 dBFS)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                                    <TextBlock Text="Cân bằng âm lượng tự động (Loudness -14 dBFS)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
                                                     <Border Background="#1810B981" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
                                                         <TextBlock x:Name="LoudnessGainText" Text="Đang tắt" FontFamily="Cascadia Mono, Consolas, Segoe UI"
                                                                    FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="Ổn định âm lượng giữa các bài YouTube / MP3 chênh lệch độ lớn — chống giật mình khi chuyển bài"
-                                                           FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                                           FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                             </StackPanel>
-                                            <CheckBox x:Name="LoudnessNormCheckBox" IsChecked="False"
+                                            <CheckBox x:Name="LoudnessNormCheckBox" Grid.Column="1" IsChecked="False"
                                                       Checked="LoudnessNormCheckBox_Changed" Unchecked="LoudnessNormCheckBox_Changed"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Bauer BS2B Headphone Crossfeed (Giảm mỏi tai khi đeo tai nghe lâu) -->
+                                    <Border Background="#0D111C" BorderBrush="#1D253A" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,8,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Crossfeed Tai nghe (Bauer BS2B — Giảm mỏi tai)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                                    <Border Background="#1A6366F1" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="700Hz Binaural" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                                                   FontSize="9.5" FontWeight="SemiBold" Foreground="#818CF8"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="Pha trộn nhẹ dải trầm giữa 2 tai mô phỏng sân khấu loa thật — nghe tai nghe nhiều giờ không bị mệt"
+                                                           FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="CrossfeedCheckBox" Grid.Column="1" IsChecked="False"
+                                                      Checked="CrossfeedCheckBox_Changed" Unchecked="CrossfeedCheckBox_Changed"
                                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Border>
@@ -2158,12 +2193,17 @@
                                         <Grid Margin="0,0,0,12">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Path Data="{StaticResource IconSpeaker}" Width="15" Height="15" Stretch="Uniform" Fill="#38BDF8" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Thiết bị đầu ra &amp; Bộ trộn kép" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="Thiết bị đầu ra &amp; Bộ trộn kép" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC"/>
                                             </StackPanel>
-                                            <Button Click="RefreshOutputDevices_Click" Style="{StaticResource IconBtn}" Width="28" Height="28"
-                                                    HorizontalAlignment="Right" ToolTip="Quét lại danh sách loa / tai nghe Windows">
-                                                <Path Data="{StaticResource IconRefresh}" Width="13" Height="13" Stretch="Uniform" Fill="#94A3B8"/>
-                                            </Button>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button x:Name="StereoTestBtn" Content="Thử L/R" Click="StereoTestBtn_Click"
+                                                        Style="{StaticResource SecondaryBtn}" Padding="8,4" FontSize="11" Margin="0,0,5,0"
+                                                        ToolTip="Phát âm chuông kiểm tra lần lượt loa/tai nghe Trái (440Hz) → Phải (554Hz)"/>
+                                                <Button Click="RefreshOutputDevices_Click" Style="{StaticResource IconBtn}" Width="28" Height="28"
+                                                        ToolTip="Quét lại danh sách loa / tai nghe Windows">
+                                                    <Path Data="{StaticResource IconRefresh}" Width="13" Height="13" Stretch="Uniform" Fill="#94A3B8"/>
+                                                </Button>
+                                            </StackPanel>
                                         </Grid>
 
                                         <TextBlock Text="Chọn loa / tai nghe phát trực tiếp (WASAPI)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
@@ -2353,6 +2393,45 @@
                                    Foreground="#F8FAFC" HorizontalAlignment="Center"/>
                         <TextBlock Text="Hỗ trợ .mp3, .flac, .wav, .m4a, .mp4, .aac, .ogg — thả nhiều bài sẽ tự xếp hàng chờ"
                                    FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- TRACK TECHNICAL PROPERTIES INSPECTOR MODAL -->
+            <Border x:Name="TrackInfoOverlay" Grid.RowSpan="2" Panel.ZIndex="97"
+                    Background="#B805070D" Visibility="Collapsed" MouseLeftButtonDown="TrackInfoOverlay_BackdropClick">
+                <Border Width="510" Background="#121621" BorderBrush="#2E3B5C" BorderThickness="1"
+                        CornerRadius="16" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        MouseLeftButtonDown="ShortcutsCard_EatClick">
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="28" ShadowDepth="8" Opacity="0.78"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Thông số kỹ thuật &amp; Chi tiết bài hát" FontSize="16.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                <TextBlock x:Name="TrackInfoSubtitleText" Text="Metadata &amp; Signal Path" FontSize="11.5" Foreground="#38BDF8" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Click="CloseTrackInfoOverlay_Click" Style="{StaticResource WindowCloseBtn}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            </Button>
+                        </Grid>
+
+                        <Border Background="#0D111B" BorderBrush="#1F273B" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock x:Name="TrackInfoTitleText" Text="" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="TrackInfoArtistText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,10"/>
+                                <Border Height="1" Background="#1D253A" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="TrackInfoTechGridText" Text="" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                           FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" LineHeight="20"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="TrackInfoOpenActionBtn" Content="Sao chép nguồn" Click="TrackInfoAction_Click"
+                                    Style="{StaticResource SecondaryBtn}" Padding="13,7" FontSize="12" Margin="0,0,8,0"/>
+                            <Button Content="Đóng" Click="CloseTrackInfoOverlay_Click" Style="{StaticResource PrimaryBtn}" Padding="16,7" FontSize="12"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Border>

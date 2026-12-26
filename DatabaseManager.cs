@@ -997,6 +997,48 @@ namespace soundapp
                 new { Id = itemId, UserId = CurrentUserId });
         }
 
+        /// <summary>
+        /// Quét và xóa các bài hát trùng lặp (trùng URL hoặc trùng Tên bài + Nghệ sĩ) trong 1 Playlist, giữ lại bản đầu tiên.
+        /// </summary>
+        public static int RemoveDuplicateTracksFromPlaylist(int playlistId)
+        {
+            try
+            {
+                InitializePlaylists();
+                using var connection = new SqliteConnection(GetConnectionString());
+                connection.Open();
+
+                int owned = connection.QueryFirstOrDefault<int>(
+                    "SELECT COUNT(1) FROM Playlists WHERE Id = @Id AND UserId = @Uid",
+                    new { Id = playlistId, Uid = CurrentUserId });
+                if (owned == 0) return 0;
+
+                var items = connection.Query<PlayHistory>(
+                    "SELECT Id, Title, Url FROM PlaylistItems WHERE PlaylistId = @Pid ORDER BY Id ASC",
+                    new { Pid = playlistId }).ToList();
+
+                var seenUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var duplicateIds = new List<int>();
+
+                foreach (var it in items)
+                {
+                    string urlKey = (it.Url ?? "").Trim();
+                    string normTitle = $"{it.SongTitle.Trim().ToLowerInvariant()}|{it.ArtistName.Trim().ToLowerInvariant()}";
+
+                    bool dupUrl = !string.IsNullOrEmpty(urlKey) && !seenUrls.Add(urlKey);
+                    bool dupTitle = !string.IsNullOrEmpty(it.SongTitle) && !seenKeys.Add(normTitle);
+                    if (dupUrl || dupTitle)
+                        duplicateIds.Add(it.Id);
+                }
+
+                if (duplicateIds.Count == 0) return 0;
+                connection.Execute("DELETE FROM PlaylistItems WHERE Id IN @Ids", new { Ids = duplicateIds });
+                return duplicateIds.Count;
+            }
+            catch { return 0; }
+        }
+
         public static bool UserExistsByEmail(string email)
         {
             using var connection = new SqliteConnection(GetConnectionString());

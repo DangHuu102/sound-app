@@ -87,6 +87,8 @@ namespace soundapp
         private float _playbackSpeed = 1.0f;
         private float _reverbMix = 0.0f;
         private bool _loudnessNormEnabled = false;
+        private bool _crossfeedEnabled = false;
+        private string _inspectedTrackSource = "";
         private int _playlistSortMode = 0; // 0 = Mặc định, 1 = Tên A-Z, 2 = Nghệ sĩ A-Z
 
         // A-B Section Loop & Gapless Next-Track Stream Preloader
@@ -678,6 +680,7 @@ namespace soundapp
             if (float.TryParse(DatabaseManager.GetUserPref("reverb", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out float savedRev))
                 _reverbMix = Math.Clamp(savedRev, 0f, 0.60f);
             _loudnessNormEnabled = string.Equals(DatabaseManager.GetUserPref("loudnorm", "false"), "true", StringComparison.OrdinalIgnoreCase);
+            _crossfeedEnabled = string.Equals(DatabaseManager.GetUserPref("crossfeed", "false"), "true", StringComparison.OrdinalIgnoreCase);
 
             SyncSpatialUiFromState();
 
@@ -697,8 +700,38 @@ namespace soundapp
             if (PlaybackSpeedSlider != null) PlaybackSpeedSlider.Value = _playbackSpeed;
             if (ReverbMixSlider != null) ReverbMixSlider.Value = _reverbMix;
             if (LoudnessNormCheckBox != null) LoudnessNormCheckBox.IsChecked = _loudnessNormEnabled;
+            if (CrossfeedCheckBox != null) CrossfeedCheckBox.IsChecked = _crossfeedEnabled;
             UpdateSpatialLabels();
             _isUpdatingSpatialUi = false;
+        }
+
+        private void CrossfeedCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSpatialUi || CrossfeedCheckBox == null) return;
+            _crossfeedEnabled = CrossfeedCheckBox.IsChecked == true;
+            if (_dspPipeline != null)
+                _dspPipeline.HeadphoneCrossfeedEnabled = _crossfeedEnabled;
+            UpdateSignalPathDisplay();
+            DatabaseManager.SetUserPref("crossfeed", _crossfeedEnabled ? "true" : "false");
+            ShowNotification(
+                _crossfeedEnabled
+                    ? "Đã bật Crossfeed Tai nghe (Bauer BS2B 700Hz — Giảm mỏi tai)."
+                    : "Đã tắt Crossfeed Tai nghe.",
+                "info");
+        }
+
+        private async void StereoTestBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (StereoTestBtn != null) StereoTestBtn.IsEnabled = false;
+            ShowNotification("Đang kiểm tra kênh: Loa TRÁI (440Hz) → Loa PHẢI (554Hz)...", "info");
+            try
+            {
+                await StereoTestService.PlayLeftRightTestAsync(_audioService);
+            }
+            finally
+            {
+                if (StereoTestBtn != null) StereoTestBtn.IsEnabled = true;
+            }
         }
 
         private void StudioFxSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1189,6 +1222,7 @@ namespace soundapp
                 : "Direct";
 
             string normTag = _loudnessNormEnabled ? " → Loudness -14dB" : "";
+            string cfTag = _crossfeedEnabled ? " → BS2B" : "";
             string fxTag = "";
             if (MathF.Abs(_playbackSpeed - 1f) >= 0.015f) fxTag += $" → {_playbackSpeed:0.00}x";
             if (_reverbMix > 0.01f) fxTag += $" → Reverb {(int)Math.Round(_reverbMix * 100)}%";
@@ -1202,12 +1236,12 @@ namespace soundapp
                 SignalPathText.Text = MathF.Abs(_playbackSpeed - 1f) >= 0.015f
                     ? $"{_currentCodecLabel} • {_playbackSpeed:0.00}x"
                     : $"{_currentCodecLabel} • {rateText}";
-                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}){fxTag} → 10-Band EQ [{eqShort}]{normTag} → Limiter → {outEngine}";
+                SignalPathDetailText.Text = $"{_currentCodecLabel} ({rateText} {chText}){fxTag}{cfTag} → 10-Band EQ [{eqShort}]{normTag} → Limiter → {outEngine}";
             }
             else
             {
                 SignalPathText.Text = "DSP 32-bit";
-                SignalPathDetailText.Text = $"Sẵn sàng{fxTag} → 10-Band Biquad EQ [{eqShort}]{normTag} → Soft-Clip Limiter → WASAPI";
+                SignalPathDetailText.Text = $"Sẵn sàng{fxTag}{cfTag} → 10-Band Biquad EQ [{eqShort}]{normTag} → Soft-Clip Limiter → WASAPI";
             }
         }
 
@@ -2872,7 +2906,8 @@ namespace soundapp
                     _stereoWidth,
                     _balance,
                     _loudnessNormEnabled,
-                    _reverbMix);
+                    _reverbMix,
+                    _crossfeedEnabled);
 
                 // Ưu tiên phát qua WasapiPlayer (zero-copy + MMCSS) đúng thiết bị loa/tai nghe đã chọn; tự fallback WaveOut nếu cần
                 IWavePlayer? player = null;
@@ -3923,6 +3958,10 @@ namespace soundapp
                 menu.Items.Add(copyUrl);
             }
 
+            var infoMenu = new MenuItem { Header = "Thông tin kỹ thuật (Properties)" };
+            infoMenu.Click += (_, _) => OpenTrackInfoInspector(row.SongTitle, row.ArtistName, row.UrlOrQuery, row.AlbumOrSource);
+            menu.Items.Add(infoMenu);
+
             if (row.CanRemoveFromPlaylist)
             {
                 menu.Items.Add(new Separator());
@@ -4845,6 +4884,8 @@ namespace soundapp
             PlaylistHeroBg.Background = (Brush)Application.Current.FindResource(
                 item.IsFavorites ? "HomeAmbientGradient" : "PlaylistTealGradient");
             RenamePlaylistBtn.Visibility = item.IsFavorites ? Visibility.Collapsed : Visibility.Visible;
+            if (DedupePlaylistBtn != null)
+                DedupePlaylistBtn.Visibility = item.IsFavorites ? Visibility.Collapsed : Visibility.Visible;
 
             PlaylistHeroImage.Source = null;
             if (item.IsFavorites)
@@ -4939,6 +4980,22 @@ namespace soundapp
                     RefreshActiveLibraryDetail();
                 }
                 ShowNotification(msg, ok ? "info" : "warning");
+            }
+        }
+
+        private void DedupePlaylistBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeLibraryItem == null || _activeLibraryItem.IsFavorites) return;
+            int removed = DatabaseManager.RemoveDuplicateTracksFromPlaylist(_activeLibraryItem.LocalPlaylistId);
+            if (removed > 0)
+            {
+                RefreshLibraryList();
+                RefreshActiveLibraryDetail();
+                ShowNotification($"Đã lọc sạch {removed} bài hát trùng lặp khỏi '{_activeLibraryItem.Name}'!", "info");
+            }
+            else
+            {
+                ShowNotification($"Playlist '{_activeLibraryItem.Name}' sạch đẹp — không có bài nào bị trùng!", "info");
             }
         }
 
@@ -5344,6 +5401,81 @@ namespace soundapp
             ".mp3", ".mp4", ".wav", ".m4a", ".flac", ".aac", ".wma", ".ogg"
         };
 
+        private void InspectCurrentTrack_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (!HasCurrentTrack)
+            {
+                ShowNotification("Hãy phát một bài hát để xem thông số kỹ thuật chi tiết.", "info");
+                return;
+            }
+            OpenTrackInfoInspector(_currentSongTitle, _currentArtistName, _currentSourceUrl!, _currentCodecLabel);
+        }
+
+        private void OpenTrackInfoInspector(string title, string artist, string sourceUrlOrPath, string hintLabel)
+        {
+            _inspectedTrackSource = sourceUrlOrPath ?? "";
+            TrackInfoTitleText.Text = string.IsNullOrWhiteSpace(title) ? "Chưa có tiêu đề" : title;
+            TrackInfoArtistText.Text = string.IsNullOrWhiteSpace(artist) ? "Sound Studio" : artist;
+
+            bool isLocal = !string.IsNullOrWhiteSpace(_inspectedTrackSource) && File.Exists(_inspectedTrackSource);
+            var sb = new System.Text.StringBuilder();
+
+            if (isLocal)
+            {
+                var fi = new FileInfo(_inspectedTrackSource);
+                var tag = LocalMetadataReader.ReadMetadata(_inspectedTrackSource, includeDuration: true);
+                double mb = fi.Length / (1024.0 * 1024.0);
+                TrackInfoSubtitleText.Text = "TỆP ÂM THANH CỤC BỘ (LOCAL VAULT)";
+                sb.AppendLine($"Định dạng   : {Path.GetExtension(_inspectedTrackSource).TrimStart('.').ToUpperInvariant()} ({mb:0.00} MB)");
+                if (!string.IsNullOrWhiteSpace(tag.Album))
+                    sb.AppendLine($"Album       : {tag.Album}");
+                if (tag.Duration.TotalSeconds > 1)
+                    sb.AppendLine($"Thời lượng  : {FormatTime(tag.Duration)}");
+                sb.AppendLine($"Đường dẫn   : {_inspectedTrackSource}");
+                TrackInfoOpenActionBtn.Content = "Mở thư mục chứa tệp";
+            }
+            else
+            {
+                bool isYt = TryGetHttpUri(_inspectedTrackSource, out var u) && u != null && IsYouTubeUrl(u);
+                bool cached = isYt && !string.IsNullOrEmpty(DatabaseManager.GetValidStreamUrl(_inspectedTrackSource));
+                TrackInfoSubtitleText.Text = isYt ? "LUỒNG TRỰC TUYẾN YOUTUBE (AAC STREAM)" : "LUỒNG ÂM THANH TRỰC TUYẾN";
+                sb.AppendLine($"Nguồn       : {(isYt ? "YouTube Audio Stream" : hintLabel)}");
+                sb.AppendLine($"StreamCache : {(cached ? "⚡ Đã lưu đệm sẵn sàng phát tức thì" : "Chưa lưu đệm")}");
+                sb.AppendLine($"Liên kết    : {_inspectedTrackSource}");
+                TrackInfoOpenActionBtn.Content = "Sao chép liên kết";
+            }
+
+            if (string.Equals(_inspectedTrackSource, _currentSourceUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                sb.AppendLine($"Signal Path : {SignalPathDetailText?.Text ?? _currentCodecLabel}");
+                sb.AppendLine($"Thiết bị    : {ConsoleDeviceShortText?.Text ?? "WASAPI"}");
+            }
+
+            TrackInfoTechGridText.Text = sb.ToString().TrimEnd();
+            TrackInfoOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void CloseTrackInfoOverlay_Click(object sender, RoutedEventArgs e) => TrackInfoOverlay.Visibility = Visibility.Collapsed;
+        private void TrackInfoOverlay_BackdropClick(object sender, MouseButtonEventArgs e) => TrackInfoOverlay.Visibility = Visibility.Collapsed;
+
+        private void TrackInfoAction_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_inspectedTrackSource)) return;
+            try
+            {
+                if (File.Exists(_inspectedTrackSource))
+                {
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{_inspectedTrackSource}\"");
+                }
+                else
+                {
+                    Clipboard.SetText(_inspectedTrackSource);
+                    ShowNotification("Đã sao chép liên kết nguồn bài hát vào bộ nhớ tạm.", "info");
+                }
+            }
+            catch { }
+        }
+
         private void ToggleShortcutsOverlay_Click(object sender, RoutedEventArgs e)
         {
             ShortcutsOverlay.Visibility = ShortcutsOverlay.Visibility == Visibility.Visible
@@ -5371,6 +5503,12 @@ namespace soundapp
 
             if (e.Key == Key.Escape)
             {
+                if (TrackInfoOverlay != null && TrackInfoOverlay.Visibility == Visibility.Visible)
+                {
+                    TrackInfoOverlay.Visibility = Visibility.Collapsed;
+                    e.Handled = true;
+                    return;
+                }
                 if (ShortcutsOverlay.Visibility == Visibility.Visible)
                 {
                     ShortcutsOverlay.Visibility = Visibility.Collapsed;

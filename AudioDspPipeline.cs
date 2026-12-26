@@ -71,12 +71,21 @@ namespace soundapp
         private volatile float _stereoWidth = 1.0f;  // 0.0 = Mono, 1.0 = Natural, 1.6 = Wide 3D Stage
         private volatile float _balance = 0.0f;      // -1.0 = Full Left, 0.0 = Center, +1.0 = Full Right
         private volatile float _reverbMix = 0.0f;    // 0.0 = Dry, up to 0.65 = Lush Concert / Slowed+Reverb Hall
+        private volatile bool _crossfeedEnabled = false; // Bauer BS2B Headphone Crossfeed giảm mỏi tai
         private volatile bool _loudnessNormEnabled = false;
         private float _rmsSq = 0.04f;                // Khởi tạo tại mức chuẩn -14 dBFS (0.20^2)
         private volatile float _autoGain = 1.0f;
         private volatile float _peakLeft = 0f;
         private volatile float _peakRight = 0f;
         private volatile bool _limiterActive = false;
+
+        // Bauer BS2B Headphone Crossfeed state (~700Hz 1-pole head-shadow lowpass + ~0.25ms micro-delay)
+        private float[] _cfDelayL = Array.Empty<float>();
+        private float[] _cfDelayR = Array.Empty<float>();
+        private int _cfIdx = 0;
+        private float _cfLpL = 0f;
+        private float _cfLpR = 0f;
+        private float _cfLpAlpha = 0.09f;
 
         // Stereo Schroeder / Freeverb Reverb Engine (4 damped combs + 2 allpass per channel)
         private readonly float[][] _combBufL = new float[4][];
@@ -132,6 +141,12 @@ namespace soundapp
             set => _reverbMix = Math.Clamp(value, 0f, 0.65f);
         }
 
+        public bool HeadphoneCrossfeedEnabled
+        {
+            get => _crossfeedEnabled;
+            set => _crossfeedEnabled = value;
+        }
+
         public bool EqEnabled
         {
             get => _eqEnabled;
@@ -168,7 +183,8 @@ namespace soundapp
             float stereoWidth = 1.0f,
             float balance = 0f,
             bool loudnessNormalization = false,
-            float reverbMix = 0f)
+            float reverbMix = 0f,
+            bool headphoneCrossfeed = false)
         {
             _source = source;
             _channels = Math.Max(1, source.WaveFormat.Channels);
@@ -179,6 +195,7 @@ namespace soundapp
             StereoWidth = stereoWidth;
             Balance = balance;
             ReverbMix = reverbMix;
+            _crossfeedEnabled = headphoneCrossfeed;
             _loudnessNormEnabled = loudnessNormalization;
             _antiClickTotalFrames = Math.Max(128, (int)(_sampleRate * 0.035f)); // 35ms smooth ramp
             _antiClickPosFrames = 0;
@@ -187,9 +204,21 @@ namespace soundapp
             if (initialGainsDb != null && initialGainsDb.Length == 10)
                 Array.Copy(initialGainsDb, _bandGains, 10);
 
+            InitCrossfeedBuffers();
             InitReverbBuffers();
             RebuildAllFilters();
             BuildHannWindowAndBins();
+        }
+
+        private void InitCrossfeedBuffers()
+        {
+            int delaySamples = Math.Clamp((int)MathF.Round(_sampleRate * 0.00026f), 4, 64); // ~0.26ms interaural delay
+            _cfDelayL = new float[delaySamples];
+            _cfDelayR = new float[delaySamples];
+            // 1-pole low-pass cutoff ~700Hz mô phỏng hiệu ứng tán xạ vòng đầu người nghe (head shadow)
+            float rc = 1f / (2f * MathF.PI * 700f);
+            float dt = 1f / _sampleRate;
+            _cfLpAlpha = dt / (rc + dt);
         }
 
         private void InitReverbBuffers()
@@ -395,6 +424,7 @@ namespace soundapp
             int rampTotal = _antiClickTotalFrames;
             int frameStep = _channels;
             bool useNorm = _loudnessNormEnabled;
+            bool useCrossfeed = _crossfeedEnabled && _channels == 2 && _cfDelayL.Length > 0;
             float revMix = _reverbMix;
             bool useReverb = revMix > 0.005f;
             float rmsSq = _rmsSq;
@@ -428,6 +458,24 @@ namespace soundapp
                         if (useReverb)
                         {
                             ProcessStereoReverb(ref l, ref r, revMix);
+                        }
+
+                        if (useCrossfeed)
+                        {
+                            float dL = _cfDelayL[_cfIdx];
+                            float dR = _cfDelayR[_cfIdx];
+                            _cfDelayL[_cfIdx] = l;
+                            _cfDelayR[_cfIdx] = r;
+                            _cfIdx = (_cfIdx + 1) % _cfDelayL.Length;
+
+                            _cfLpL += _cfLpAlpha * (dL - _cfLpL);
+                            _cfLpR += _cfLpAlpha * (dR - _cfLpR);
+                            if (MathF.Abs(_cfLpL) < 1e-18f) _cfLpL = 0f;
+                            if (MathF.Abs(_cfLpR) < 1e-18f) _cfLpR = 0f;
+
+                            const float feed = 0.24f;
+                            l = l * 0.88f + _cfLpR * feed;
+                            r = r * 0.88f + _cfLpL * feed;
                         }
 
                         if (needSpatial)
