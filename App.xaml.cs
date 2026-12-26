@@ -20,6 +20,13 @@ namespace soundapp
         public static string[] StartupAudioFiles { get; private set; } = Array.Empty<string>();
         public static bool BypassSingleInstanceForTests { get; set; } = false;
 
+        public static string[] ConsumeStartupAudioFiles()
+        {
+            var files = StartupAudioFiles;
+            StartupAudioFiles = Array.Empty<string>();
+            return files;
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             // Bắt ngoại lệ toàn cục trên UI thread để ngăn ứng dụng tự tắt đột ngột do lỗi COM/Audio/I/O nhất thời

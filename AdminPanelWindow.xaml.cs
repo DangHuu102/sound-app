@@ -317,12 +317,13 @@ namespace soundapp
                     ShowAppFeedback($"Bấm lại biểu tượng xóa ở playlist '{pl.Name}' ({pl.OwnerName}) trong 3.5 giây để xác nhận xóa.", isError: true);
 
                     _confirmCts?.Cancel();
+                    _confirmCts?.Dispose();
                     _confirmCts = new CancellationTokenSource();
                     var token = _confirmCts.Token;
                     _ = Task.Delay(3500, token).ContinueWith(t =>
                     {
-                        if (!t.IsCanceled)
-                            Dispatcher.Invoke(() => _confirmDeletePlaylistId = null);
+                        if (!t.IsCanceled && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                            _ = Dispatcher.InvokeAsync(() => _confirmDeletePlaylistId = null);
                     }, TaskScheduler.Default);
                     return;
                 }
@@ -371,12 +372,13 @@ namespace soundapp
                     ShowUsersFeedback($"Bấm lại biểu tượng xóa ở '{user.Email}' trong 3.5 giây để xác nhận xóa vĩnh viễn tài khoản và toàn bộ dữ liệu.", isError: true);
 
                     _confirmCts?.Cancel();
+                    _confirmCts?.Dispose();
                     _confirmCts = new CancellationTokenSource();
                     var token = _confirmCts.Token;
                     _ = Task.Delay(3500, token).ContinueWith(t =>
                     {
-                        if (!t.IsCanceled)
-                            Dispatcher.Invoke(() => _confirmDeleteUserId = null);
+                        if (!t.IsCanceled && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                            _ = Dispatcher.InvokeAsync(() => _confirmDeleteUserId = null);
                     }, TaskScheduler.Default);
                     return;
                 }
@@ -414,8 +416,15 @@ namespace soundapp
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
-            _confirmCts?.Cancel();
             Close();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _confirmCts?.Cancel();
+            _confirmCts?.Dispose();
+            _confirmCts = null;
+            base.OnClosed(e);
         }
     }
 }

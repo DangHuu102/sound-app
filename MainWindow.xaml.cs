@@ -233,19 +233,66 @@ namespace soundapp
             SourceInitialized += (_, _) => InitGlobalMediaKeys();
             Loaded += (_, _) =>
             {
-                if (App.StartupAudioFiles != null && App.StartupAudioFiles.Length > 0)
-                {
-                    var files = App.StartupAudioFiles;
+                var files = App.ConsumeStartupAudioFiles();
+                if (files.Length > 0)
                     LoadDroppedAudioFiles(files);
-                }
             };
 
             InitTaskbarThumbButtons();
             SetupTrayIcon();
             InitAudioDevice();
+            try { Microsoft.Win32.SystemEvents.PowerModeChanged += OnSystemPowerModeChanged; } catch { }
             UpdateUserUI();
             RestoreSavedQueueForCurrentUser();
             RestoreLastTrackSession();
+        }
+
+        private void OnSystemPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+            {
+                SafeUiAsync(() =>
+                {
+                    SaveCurrentTrackSessionSnapshot();
+                    if (_isPlaying)
+                    {
+                        _waveOut?.Pause();
+                        _isPlaying = false;
+                        PlayPauseBtn.Tag = "paused";
+                        YoutubeStatusText.Text = "TẠM DỪNG (NGỦ MÁY)";
+                        _seekTimer.Stop();
+                        NotifyPlaybackStateChanged();
+                    }
+                });
+            }
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            {
+                SafeUiAsync(() =>
+                {
+                    _audioService?.RefreshCurrentDevice();
+                    PopulateOutputDevicesComboBox();
+                });
+            }
+        }
+
+        private void CurrentArtistText_Click(object sender, MouseButtonEventArgs e)
+        {
+            SearchArtistTracks(_currentArtistName);
+        }
+
+        private void SearchArtistTracks(string? artistName)
+        {
+            string clean = (artistName ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(clean) ||
+                string.Equals(clean, "Sound Studio", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(clean, "Nhạc trên máy", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(clean, "Unknown Artist", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            SwitchStageTab("discover");
+            if (YoutubeUrlTextBox != null) YoutubeUrlTextBox.Text = clean;
+            _ = SearchTracksToTableAsync(clean);
+            ShowNotification($"Đang khám phá bài hát của '{clean}'...", "info");
         }
 
         public void BringToForegroundFromExternalSignal()
@@ -4026,6 +4073,16 @@ namespace soundapp
             };
             menu.Items.Add(aiRadio);
 
+            if (!string.IsNullOrWhiteSpace(row.ArtistName) &&
+                !string.Equals(row.ArtistName, "Sound Studio", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(row.ArtistName, "Nhạc trên máy", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(row.ArtistName, "Unknown Artist", StringComparison.OrdinalIgnoreCase))
+            {
+                var artistSearch = new MenuItem { Header = $"Tìm nhạc của {row.ArtistName}" };
+                artistSearch.Click += (_, _) => SearchArtistTracks(row.ArtistName);
+                menu.Items.Add(artistSearch);
+            }
+
             var addPl = new MenuItem { Header = "Lưu vào Playlist..." };
             addPl.Click += (_, _) => ShowAddTrackToPlaylistMenu(fe, row.SongTitle, row.ArtistName, row.UrlOrQuery, row.SafeThumbnailUrl ?? "");
             menu.Items.Add(addPl);
@@ -4405,7 +4462,7 @@ namespace soundapp
             var token = _playCts.Token;
             var requestId = Interlocked.Increment(ref _playRequestId);
 
-            Dispatcher.Invoke(() =>
+            SafeUiAsync(() =>
             {
                 if (!IsCurrentPlayRequest(requestId, token)) return;
                 ResetAbLoop();
@@ -4424,7 +4481,7 @@ namespace soundapp
 
                 if (!isLocalFile && !isUrl)
                 {
-                    Dispatcher.Invoke(() =>
+                    SafeUiAsync(() =>
                     {
                         if (IsCurrentPlayRequest(requestId, token))
                             YoutubeStatusText.Text = $"ĐANG TÌM '{preferredTitle ?? input.Trim()}'...";
@@ -4443,7 +4500,7 @@ namespace soundapp
                         var searchResult = await _youtube.Search.GetVideosAsync(input).FirstOrDefaultAsync(token);
                         if (searchResult == null)
                         {
-                            Dispatcher.Invoke(() =>
+                            SafeUiAsync(() =>
                             {
                                 if (IsCurrentPlayRequest(requestId, token))
                                 {
@@ -4462,7 +4519,7 @@ namespace soundapp
                     isUrl = TryGetHttpUri(targetUrl, out uriResult);
                 }
 
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     if (IsCurrentPlayRequest(requestId, token))
                         YoutubeStatusText.Text = "ĐANG TẢI LUỒNG...";
@@ -4471,7 +4528,7 @@ namespace soundapp
                 bool isYouTubeSource = isUrl && uriResult != null && IsYouTubeUrl(uriResult);
                 if (isUrl && uriResult != null && IsSpotifyUrl(uriResult))
                 {
-                    Dispatcher.Invoke(() =>
+                    SafeUiAsync(() =>
                     {
                         if (IsCurrentPlayRequest(requestId, token))
                             ShowNotification("Liên kết Spotify không hỗ trợ phát trực tiếp; hãy gõ tên bài hát vào thanh tìm kiếm.", "warning");
@@ -4480,7 +4537,7 @@ namespace soundapp
                 }
                 if (isUrl && uriResult != null && IsSoundCloudPageUrl(uriResult))
                 {
-                    Dispatcher.Invoke(() =>
+                    SafeUiAsync(() =>
                     {
                         if (IsCurrentPlayRequest(requestId, token))
                             ShowNotification("Liên kết SoundCloud chưa hỗ trợ trực tiếp; hãy nhập tên bài hát để tìm kiếm.", "warning");
@@ -4556,7 +4613,7 @@ namespace soundapp
                         codecLabel = fresh.Codec;
                         if (string.IsNullOrEmpty(streamUrl))
                         {
-                            Dispatcher.Invoke(() =>
+                            SafeUiAsync(() =>
                             {
                                 if (IsCurrentPlayRequest(requestId, token))
                                     ShowNotification("Bài hát này không có định dạng phát tương thích.", "error");
@@ -4589,7 +4646,7 @@ namespace soundapp
                 }
                 else
                 {
-                    Dispatcher.Invoke(() =>
+                    SafeUiAsync(() =>
                     {
                         if (IsCurrentPlayRequest(requestId, token))
                             ShowNotification("Nguồn âm thanh chưa được hỗ trợ.", "warning");
@@ -4640,7 +4697,7 @@ namespace soundapp
                     }
                 }
 
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     if (!IsCurrentPlayRequest(requestId, token)) return;
 
@@ -4723,7 +4780,7 @@ namespace soundapp
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     if (IsCurrentPlayRequest(requestId, token))
                         ShowNotification($"Lỗi tải nguồn âm thanh: {FormatFriendlyError(ex)}", "error");
@@ -4731,7 +4788,7 @@ namespace soundapp
             }
             finally
             {
-                Dispatcher.Invoke(() =>
+                SafeUiAsync(() =>
                 {
                     if (!IsCurrentPlayRequest(requestId, token)) return;
                     LoadAudioBtn.IsEnabled = true;
@@ -6143,6 +6200,7 @@ namespace soundapp
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged; } catch { }
             SaveCurrentTrackSessionSnapshot();
             PersistQueueForUser();
             _visualizerTimer.Stop();

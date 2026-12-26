@@ -849,8 +849,22 @@
                                        FontSize="16.5" FontWeight="Bold" Foreground="#F8FAFC"
                                        TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
                             <TextBlock x:Name="CurrentArtistText" Text="Sound Studio"
-                                       FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}"
-                                       TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,3,0,0"/>
+                                       FontSize="12.5" Cursor="Hand"
+                                       MouseLeftButtonUp="CurrentArtistText_Click"
+                                       ToolTip="Bấm để tìm thêm bài hát của nghệ sĩ này"
+                                       TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,3,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Foreground" Value="#38BDF8"/>
+                                                <Setter Property="TextDecorations" Value="Underline"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- 5. Precision Scrubber with Hover Time Preview & Mono Timecodes -->

@@ -1,32 +1,33 @@
 ﻿<div align="center">
   <img src="Assets/app_logo.png" alt="Sound Studio Logo" width="88" height="88" />
-  <h1>Sound Studio 3.0</h1>
-  <p><strong>Ứng dụng nghe nhạc Desktop độc lập cho Windows (.NET 10 WPF)</strong><br/>
-  Spatial Split-Stage &amp; Acoustic Console • Equalizer DSP 10 dải thực • Phổ FFT 20 cột thời gian thực • Lời bài hát đồng bộ (LRCLIB / .lrc) • Chọn thiết bị WASAPI • Ollama AI DJ cục bộ</p>
+  <h1>Sound Studio 3.2</h1>
+  <p><strong>Ứng dụng nghe nhạc Desktop độc lập chuẩn Phòng thu cho Windows (.NET 10 WPF)</strong><br/>
+  Spatial Split-Stage &amp; Acoustic Console • DSP 32-bit thời gian thực (Paintable 10-Band EQ, Slowed+Reverb, Nightcore, Loudness -14dBFS, Bauer BS2B Crossfeed) • Phổ FFT 3 chế độ &amp; VU dBFS • Lời đồng bộ (LRCLIB / .lrc) • WASAPI Hot-Plug &amp; Anti-Blast • Ollama AI DJ cục bộ</p>
+  <img src="preview.jpg" alt="Sound Studio 3.2 Interface Preview" width="880" />
 </div>
 
 ---
 
-## Tính năng nổi bật (Sound Studio 3.0)
+## Tính năng nổi bật (Sound Studio 3.2)
 
 | Nhóm | Tính năng | Mô tả |
 |---|---|---|
-| **Engine Âm thanh & DSP** | **WasapiPlayer (Zero-Copy) + 10-Band Biquad EQ** | Xây dựng chuỗi `AudioDspPipeline` thời gian thực với **Equalizer 10 dải tần (`32Hz → 16kHz`)**, **8 Preset Studio**, **Soft-Clip Peak Limiter** chống vỡ tiếng và phát trực tiếp qua **`WasapiPlayer` (MMCSS / Event Sync)** chọn được từng loa / tai nghe trong app. |
-| | **Phổ tần số FFT 20 cột & Stereo VU thực** | Phân tích trực tiếp luồng PCM bằng thuật toán **1024-point Hann-windowed FFT** hiển thị 20 dải tần số logarit mượt mà 30fps cùng thanh đo đỉnh **Stereo VU (L/R)** và dải trạng thái **Signal Path** (`AAC • 44.1kHz → EQ → WASAPI`). |
-| | **Phát tức thì không đơ UI** | Khởi tạo `MediaFoundationReader` hoàn toàn trên luồng nền, bỏ qua cuộc gọi metadata trùng lặp khi phát từ cache/lịch sử/playlist, và tự động xóa/làm mới `StreamCache` khi luồng YouTube hết hạn. |
-| | **Tải M4A gốc & Mã hóa MP3 192kbps chuẩn** | Tải bài hát đang phát từ YouTube thành `.m4a` nguyên bản hoặc mã hóa thành `.mp3` thật bằng `MediaFoundationEncoder` tích hợp sẵn trên Windows. |
-| | **Hẹn giờ tắt nhạc & Lặp 3 chế độ** | Hỗ trợ **Sleep Timer** (`15 / 30 / 45 / 60 phút` hoặc `Hết bài này`) với hiệu ứng nhỏ dần êm ái 3 giây cuối; lặp 3 trạng thái (**Tắt → Lặp toàn hàng chờ → Lặp 1 bài**) và tự lưu âm lượng/EQ/thiết bị. |
-| **Giao diện & Trải nghiệm** | **Bố cục Spatial Split-Stage & Acoustic Console** | Thiết kế nguyên bản tách biệt hoàn toàn khỏi bố cục truyền thống: **Cột trái cố định là Sân khấu Âm thanh Hi-Fi** với ảnh bìa Hero `238×238`, phổ FFT 20 cột, thanh tua và điều khiển; **Cột phải chiếm trọn 100% chiều cao** với 6 khu vực chuyên biệt (`Khám phá` \| `Lời bài hát` \| `Bộ sưu tập` \| `Hàng chờ` \| `Phòng âm thanh` \| `Nhạc máy`). |
-| | **Ánh sáng nền thích ứng ảnh bìa (`AmbientColorExtractor`)** | Tự động trích xuất tông màu sống động từ ảnh bìa bài đang phát để nhuộm ánh sáng hào quang phía sau sân khấu và Mini Player mà vẫn bảo đảm chữ luôn sắc nét. |
-| | **Lời bài hát đồng bộ (Kinetic Synced Lyrics)** | Tự động tải lời đồng bộ theo từng giây từ **tệp `.lrc` cục bộ**, bộ nhớ đệm SQLite hoặc thư viện mở **LRCLIB** (miễn phí, không cần API key); **bấm bất kỳ dòng lời nào để tua tới đúng giây đó**, tinh chỉnh lệch nhịp `-0.5s / +0.5s`, hỗ trợ **Chế độ Tập trung Zen (`F`)**. |
-| | **Picture-in-Picture Mini Player** | Bấm **Minimize (`_`)** để thu gọn thành khung nổi **Always-on-Top** ở góc dưới phải với viền ánh sáng theo ảnh bìa, điều khiển nhanh, thanh tua, nút Yêu thích `♥` và cuộn chuột chỉnh âm lượng. |
-| **AI DJ & Thư viện** | **AI DJ cục bộ (Ollama `qwen3.5:4b`) + 4 Thẻ Tâm Trạng** | Học gu nghe cá nhân từ bài thả tim `♥`, playlist, nghe trọn vs bỏ qua sớm và khung giờ; hỗ trợ **4 Thẻ Tâm Trạng 1 chạm** (*Chiến Game*, *Tập Trung*, *Chill Đêm Khuya*, *Acoustic*) và tìm kiếm ngôn ngữ tự nhiên `✨ AI`. |
-| | **Bộ sưu tập, Hàng chờ & Kho nhạc máy** | Đổi tên Playlist, thêm bài vào Playlist ngay từ mọi dòng danh sách, lọc nhanh tức thì, **Đẩy lên/xuống** & **Lưu Hàng chờ thành Playlist**, cùng **Kho nhạc trên máy (`Nhạc máy`)** nhớ các thư mục `.mp3/.flac/.wav/.m4a/.aac/.ogg` riêng cho từng tài khoản. |
-| **Tài khoản & Bảo mật** | **Phân quyền 3 cấp + PBKDF2 + DPAPI** | Tách biệt hoàn toàn dữ liệu theo `UserId` (`Admin` / `Manager` / `User`), có cửa sổ **Hồ sơ cá nhân** cho mọi tài khoản, xác thực **Email OTP**, mật khẩu băm **PBKDF2-SHA256 có muối ngẫu nhiên** và phiên đăng nhập mã hóa **DPAPI (Windows Credential Manager)**. |
+| **Engine Âm thanh & DSP 32-bit** | **Paintable 10-Band Biquad EQ & Preset cá nhân** | Kéo trực tiếp lên **đường cong đáp tần Catmull-Rom** (kiểu FabFilter Pro-Q) hoặc chỉnh 10 thanh `32Hz → 16kHz`, 8 Preset Studio mặc định + lưu không giới hạn **Preset EQ cá nhân theo từng tài khoản**, bảo vệ bởi **Soft-Clip Peak Limiter**. |
+| | **Spatial DSP, Loudness AGC & Crossfeed** | Tinh chỉnh **Pre-Amp (`-6..+6dB`)**, **Độ rộng Stereo M/S (`0–160%`)**, **Cân bằng Trái/Phải**, **Cân bằng âm lượng RMS tự động (`-14 dBFS` + Silence Gate)**, **Crossfeed Tai nghe Bauer BS2B (`700Hz` giảm mỏi tai)**, **Anti-Click 35ms** và **Zipper-Free Volume/Mute Glide (5ms)**. |
+| | **Hiệu ứng Phòng thu (Varispeed & Schroeder Reverb)** | Đổi tốc độ/cao độ thời gian thực `0.75x–1.50x` (`VarispeedSampleProvider`) + **Stereo Schroeder Reverb** với 4 preset 1 chạm: **Chuẩn 1.0x**, **Slowed + Reverb**, **Nightcore 1.2x**, **Concert Hall**. |
+| | **WASAPI Hot-Plug, Anti-Blast, Sleep/Wake & Thử kênh L/R** | Chọn trực tiếp từng loa / tai nghe qua **`WasapiPlayer` (Zero-Copy / MMCSS)**, tự chuyển nóng khi cắm Bluetooth, **tự tạm dừng (Anti-Blast)** khi rút tai nghe hoặc khi Windows vào chế độ ngủ (`Suspend/Resume`), và nút **Thử L/R** phát chuông kiểm tra hai kênh. |
+| | **Phổ FFT 3 chế độ & Stereo VU dBFS** | Phân tích trực tiếp luồng PCM bằng **1024-point Hann-windowed FFT**: chạm vào khung phổ để chuyển **Cột phổ 20-Band → Sóng đối xứng → Đỉnh rơi Peak-Hold LED**, kèm **Stereo VU Meter hiển thị số dBFS** và **Lặp đoạn A-B** tập hát. |
+| | **Phát mượt, Tự phục hồi luồng & Tải M4A/MP3** | Mở luồng hoàn toàn trên luồng nền (không đơ UI), **Tải trước luồng bài kế tiếp (Gapless Preloader)**, **Tự phục hồi luồng YouTube đứt giữa bài** tại đúng giây đang nghe, và tải xuống `.m4a` gốc hoặc mã hóa `.mp3` 192kbps chuẩn (có nút hủy tải `×`). |
+| **Giao diện & Tích hợp Windows** | **Spatial Split-Stage & Acoustic Console** | Bố cục nguyên bản với **Cột trái cố định (Sân khấu Hi-Fi)** tích hợp ánh sáng nền thích ứng ảnh bìa (`AmbientColorExtractor`) và **Cột phải 6 khu vực chuyên biệt** (`Khám phá` \| `Lời bài hát` \| `Bộ sưu tập` \| `Hàng chờ` \| `Âm thanh EQ` \| `Nhạc máy`), tối ưu hiển thị mượt ở mọi kích thước (`1020×660` trở lên). |
+| | **Lời bài hát đồng bộ & Chế độ Zen (`F`)** | Đọc `.lrc` cục bộ (hỗ trợ `[offset:±ms]`), SQLite Cache hoặc **LRCLIB** (miễn phí, không cần API key); **bấm từng dòng lời để tua tới đúng giây**, chỉnh lệch nhịp `-0.5s / +0.5s`, **Xuất tệp `.lrc` / Sao chép lời**. |
+| | **Windows Native & Mini Player 3.2** | **Single-Instance Guard** (chống mở trùng), mở tệp từ **"Open With"**, **Kéo-thả cả tệp lẫn thư mục Album** (tự đọc ID3v2/FLAC/M4A & ảnh bìa), **Phím Media phần cứng toàn cục**, **Nút & Thanh tiến trình ngay trên Windows Taskbar Thumbnail**, **System Tray**, **Khôi phục bài nghe dở + Hàng chờ** và **Mini Player PiP** (FFT micro 5 cột + Volume OSD + chạy chữ Lyrics). |
+| **AI DJ, Thư viện & Bảo mật** | **AI DJ cục bộ (Ollama `qwen3.5:4b`) & Taste DNA** | Tự học gu nghe từ thả tim `♥`, playlist, nghe trọn vs bỏ qua; **4 Thẻ Tâm Trạng 1 chạm**, **Lịch sử tìm kiếm Spotlight**, **Nhập nguyên YouTube Playlist URL** + lưu 1 chạm, và **Biểu đồ Gu nghe (Taste DNA)** trong Hồ sơ cá nhân. |
+| | **Quản lý Thư viện mở & Sao lưu JSON/M3U8** | Trộn phát, Sắp xếp (`Mặc định / A–Z / Nghệ sĩ`), **Lọc bài trùng trong Playlist**, **Xem Thông số kỹ thuật bài hát**, **Xuất/Nhập Playlist `.m3u8`**, và **Sao lưu / Khôi phục toàn bộ thư viện dạng `.json`** không khóa nền tảng. |
+| | **Phân quyền 3 cấp + PBKDF2 + DPAPI + Crypto OTP** | Tách biệt hoàn toàn dữ liệu theo từng `UserId` (`Admin` / `Manager` / `User`), mật khẩu băm **PBKDF2-SHA256 muối ngẫu nhiên**, phiên lưu **Windows Credential Manager (DPAPI)**, và OTP mật mã học (`RandomNumberGenerator`) hết hạn sau 10 phút / khóa sau 5 lần sai. |
 
 ---
 
-## Phím tắt nhanh
+## Phím tắt nhanh (Bấm `F1` trong app để xem bảng hướng dẫn)
 
 | Phím tắt | Chức năng |
 |---|---|
@@ -34,13 +35,15 @@
 | `Ctrl + F` hoặc `Ctrl + K` | Di chuyển nhanh vào thanh tìm kiếm Spotlight |
 | `Ctrl + O` | Mở tệp nhạc từ máy tính |
 | `F` | Bật / Tắt Chế độ Tập trung (Zen Lyrics + Sân khấu lớn) |
-| `L` | Mở nhanh sân khấu Lời bài hát đồng bộ |
-| `E` | Mở nhanh Phòng âm thanh (Equalizer 10 dải & WASAPI) |
+| `L` / `E` | Mở nhanh Lời bài hát / Phòng âm thanh EQ & DSP |
 | `←` / `→` | Tua lùi / Tua tới 5 giây |
 | `Ctrl + ←` / `Ctrl + →` | Chuyển bài trước / Bài tiếp theo |
-| `Ctrl + M` | Bật / Tắt tiếng ứng dụng |
-| `Cuộn chuột` *(khu vực âm lượng / Mini Player)* | Tăng / Giảm âm lượng ứng dụng (±5%) |
-| `Esc` | Thoát Chế độ Tập trung / Đóng Popup / Thoát ô tìm kiếm / Mở lại từ Mini Player |
+| `↑` / `↓` | Tăng / Giảm âm lượng ứng dụng (±5%) |
+| `M` hoặc `Ctrl + M` | Bật / Tắt tiếng ứng dụng (Zipper-Free) |
+| `H` / `R` / `S` | Thả tim Yêu thích `♥` / Chuyển chế độ Lặp / Bật tắt Trộn phát |
+| `[` / `]` | Đặt điểm bắt đầu `A` / điểm kết thúc `B` cho Vòng lặp A-B |
+| `F1` | Mở / Đóng bảng Phím tắt nhanh |
+| `Esc` | Thoát Zen Mode / Đóng hộp thoại & Popup / Mở lại từ Mini Player |
 
 ---
 
@@ -50,9 +53,9 @@ Dự án xây dựng trên **.NET 10.0 (`net10.0-windows`) — WPF** hoàn toàn
 
 | Gói NuGet | Phiên bản | Vai trò |
 |---|---|---|
-| `NAudio` | `3.1.0` | `WasapiPlayer` (zero-copy/MMCSS), `MediaFoundationReader/Encoder`, `BiQuadFilter` 10-band EQ, `FastFourierTransform` FFT & `CoreAudioApi` |
-| `YoutubeExplode` | `6.6.4` | Tìm kiếm bài hát, lấy luồng âm thanh `.m4a`/`.mp4` và hỗ trợ tải xuống |
-| `Microsoft.Data.Sqlite` | `10.0.12` | Cơ sở dữ liệu SQLite cục bộ (`soundapp.db`, WAL: Users, Playlists, Favorites, PlayHistory, StreamCache, LyricsCache, LocalFolders) |
+| `NAudio` | `3.1.0` | `WasapiPlayer` (Zero-Copy / MMCSS), `MMDeviceNotificationClient` Hot-Plug, `MediaFoundationReader/Encoder`, `BiQuadFilter` 10-band EQ & `FastFourierTransform` |
+| `YoutubeExplode` | `6.6.4` | Tìm kiếm bài hát, nhập YouTube Playlist URL, trích xuất luồng âm thanh `.m4a`/`.mp4` & tải xuống |
+| `Microsoft.Data.Sqlite` | `10.0.12` | Cơ sở dữ liệu SQLite WAL cục bộ (`soundapp.db`: Users, Playlists, Favorites, PlayHistory, StreamCache, LyricsCache, LocalFolders, SearchHistory, CustomEqPresets, SavedQueue) |
 | `Dapper` | `2.1.79` | Micro-ORM ánh xạ dữ liệu tốc độ cao với SQLite |
 | `AdysTech.CredentialManager` | `3.1.0` | Mã hóa DPAPI thông tin Gmail SMTP & phiên đăng nhập trong Windows Credential Manager |
 
@@ -88,28 +91,34 @@ dotnet run
 ```text
 soundapp/
 ├── Assets/
-│   ├── app_logo.png              # Logo ứng dụng độ phân giải cao
-│   └── app_logo.ico              # Biểu tượng ứng dụng & System Tray đa kích thước
-├── App.xaml / .cs                # Theme Obsidian Spatial 3.0, VerticalEqSlider, StudioComboBox & Icons
-├── MainWindow.xaml / .cs         # Spatial Split-Stage UI, Acoustic Console, 6 Workspaces & Engine phát
-├── AudioDspPipeline.cs           # 10-band Biquad EQ, Soft-Clip Limiter, 1024-pt FFT & Stereo VU
-├── AudioDeviceService.cs         # Liệt kê & chuyển nóng thiết bị đầu ra WASAPI + Master Volume
-├── LyricsService.cs              # Lời bài hát đồng bộ (.lrc cục bộ + SQLite Cache + LRCLIB mở)
-├── AmbientColorExtractor.cs      # Trích xuất bảng màu chủ đạo từ ảnh bìa cho hiệu ứng Ambient Glow
-├── MiniPlayerWindow.xaml / .cs   # Khung Picture-in-Picture nổi khi thu nhỏ (Minimize)
-├── AdminPanelWindow.xaml / .cs   # Trung tâm Quản trị (SMTP, AI Ollama, cấp quyền 3 cấp & quản lý)
-├── AccountProfileWindow.xaml/.cs # Hồ sơ cá nhân, thống kê gu nhạc & đổi mật khẩu cho mọi tài khoản
-├── CreatePlaylistDialog.xaml/.cs # Hộp thoại tạo mới & đổi tên danh sách phát
-├── LoginWindow.xaml / .cs        # Đăng nhập, Ghi nhớ (DPAPI) & Quên mật khẩu (OTP)
-├── SignUpWindow.xaml / .cs       # Đăng ký tài khoản người dùng phổ thông (OTP)
-├── VerifyOtpWindow.xaml / .cs    # Hộp thoại nhập mã OTP 6 số & đếm ngược gửi lại mã
-├── ArtworkLoader.cs              # Tải ảnh bìa bất đồng bộ, chuẩn hóa WebP→JPG & RAM cache
-├── DatabaseManager.cs            # SQLite WAL, PBKDF2-SHA256, DPAPI Session, LyricsCache & LocalFolders
-├── EmailService.cs               # Gửi email OTP qua Gmail SMTP + Windows Credential Manager
-├── OllamaAiService.cs            # Kết nối Ollama cục bộ (qwen3.5:4b) để tìm & gợi ý nhạc theo gu
-├── RecommendationService.cs      # Động cơ gợi ý Hybrid (Ollama AI + Local Taste Profile)
-├── TrackModels.cs                # Mô hình hiển thị LibraryItem, DisplayTrackRow & LocalMusicFolder
-└── soundapp.csproj               # Cấu hình dự án .NET 10 WPF
+│   ├── app_logo.png               # Logo ứng dụng độ phân giải cao
+│   └── app_logo.ico               # Biểu tượng ứng dụng & System Tray đa kích thước
+├── App.xaml / .cs                 # Theme Obsidian 3.2, Single-Instance Guard, CLI Open-With & Crash Shield
+├── MainWindow.xaml / .cs          # Spatial Split-Stage UI, Acoustic Console, 6 Workspaces, Paintable EQ & Engine
+├── AudioDspPipeline.cs            # 10-Band EQ, Pre-Amp, M/S Width, Loudness -14dBFS, Reverb, BS2B Crossfeed, Limiter & FFT
+├── VarispeedSampleProvider.cs     # Real-Time Varispeed Tempo/Pitch DSP (Slowed + Reverb / Nightcore 0.75x–1.50x)
+├── AudioDeviceService.cs          # Quản lý thiết bị WASAPI, Hot-Plug & phân biệt rút tai nghe Anti-Blast
+├── StereoTestService.cs           # Phát âm chuông kiểm tra loa/tai nghe kênh Trái (440Hz) → Phải (554Hz)
+├── LocalMetadataReader.cs         # Trình đọc tag & ảnh bìa nhúng không phụ thuộc (ID3v2.3/2.4, FLAC, M4A/MP4)
+├── GlobalMediaKeyService.cs       # Đăng ký phím tắt Media toàn cục Windows (Play/Pause/Next/Prev/Stop)
+├── LyricsService.cs               # Lời bài hát đồng bộ (.lrc + [offset:], SQLite Cache & LRCLIB mở)
+├── AmbientColorExtractor.cs       # Trích xuất bảng màu thích ứng từ ảnh bìa cho hiệu ứng Ambient Glow
+├── PlaylistSerializer.cs          # Xuất / Nhập danh sách phát chuẩn mở M3U8 (UTF-8)
+├── LibraryBackupService.cs        # Sao lưu & Khôi phục toàn bộ thư viện cá nhân định dạng JSON (chống trùng lặp)
+├── MiniPlayerWindow.xaml / .cs    # Khung Picture-in-Picture 3.2 (FFT 5 cột, Volume OSD & Karaoke Lyrics)
+├── AdminPanelWindow.xaml / .cs    # Trung tâm Quản trị (SMTP, Ollama AI, LyricsCache, Phân quyền 3 cấp & Tìm user)
+├── AccountProfileWindow.xaml/.cs  # Hồ sơ cá nhân, Biểu đồ Taste DNA, Sao lưu/Khôi phục JSON & Đặt lại gu AI
+├── CreatePlaylistDialog.xaml/.cs  # Hộp thoại tái sử dụng (Tạo/Đổi tên Playlist & Lưu Custom EQ Preset)
+├── LoginWindow.xaml / .cs         # Đăng nhập, Ghi nhớ (DPAPI) & Quên mật khẩu (Crypto OTP)
+├── SignUpWindow.xaml / .cs        # Đăng ký tài khoản người dùng phổ thông (Crypto OTP)
+├── VerifyOtpWindow.xaml / .cs     # Xác thực mã OTP 6 số, hạn 10 phút, khóa 5 lần sai & đếm ngược gửi lại
+├── ArtworkLoader.cs               # Tải ảnh bìa bất đồng bộ, chuẩn hóa WebP→JPG, localart:// & RAM cache
+├── DatabaseManager.cs             # SQLite WAL, PBKDF2-SHA256, DPAPI Session, Taste DNA & dữ liệu tách theo UserId
+├── EmailService.cs                # Gửi email OTP giao diện Obsidian qua Gmail SMTP + Windows Credential Manager
+├── OllamaAiService.cs             # Kết nối Ollama cục bộ (qwen3.5:4b) để tìm & phối nhạc theo tâm trạng
+├── RecommendationService.cs       # Động cơ gợi ý Hybrid (Ollama AI + Local Taste Profile)
+├── TrackModels.cs                 # Mô hình hiển thị Track, Playlist, LocalMusicFolder, Taste Insights & Backup
+└── soundapp.csproj                # Cấu hình dự án .NET 10 WPF
 ```
 
 ---
