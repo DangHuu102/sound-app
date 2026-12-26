@@ -8,8 +8,8 @@
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         PreviewKeyDown="Window_PreviewKeyDown">
 
-    <Border Background="#131722" CornerRadius="16"
-            BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
+    <Border Background="#0F131E" CornerRadius="16"
+            BorderBrush="#26314A" BorderThickness="1" Margin="12">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="6" Opacity="0.72"/>
         </Border.Effect>
@@ -55,31 +55,46 @@
 
             <!-- Role Permission Summary + Personal Stats Strip -->
             <StackPanel Grid.Row="1" Margin="0,0,0,16">
-                <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock x:Name="RoleDescText" Text="" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="TasteSummaryText" Text="" FontSize="11.5"
-                                   Foreground="{StaticResource StudioCyanBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
+                <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock x:Name="RoleDescText" Text="" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TasteSummaryText" Text="" FontSize="11.5"
+                                       Foreground="{StaticResource StudioCyanBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="ResetTasteBtn" Grid.Column="1" Content="Đặt lại gu AI" Click="ResetTaste_Click"
+                                Style="{StaticResource SecondaryBtn}" Padding="9,5" FontSize="11" VerticalAlignment="Center"
+                                ToolTip="Xóa tín hiệu hành vi nghe để AI DJ học lại gu nhạc của bạn từ đầu"/>
+                    </Grid>
                 </Border>
 
-                <UniformGrid Columns="3">
-                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,6,0">
+                <UniformGrid Columns="4">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,5,0">
                         <StackPanel>
-                            <TextBlock Text="Playlist của tôi" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
-                            <TextBlock x:Name="MyPlaylistsStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,2,0,0"/>
+                            <TextBlock Text="Playlist" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyPlaylistsStatText" Text="0" FontSize="17.5" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="3,0">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="2.5,0">
                         <StackPanel>
-                            <TextBlock Text="Bài hát đã thích" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
-                            <TextBlock x:Name="MyFavoritesStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource StudioCoralBrush}" Margin="0,2,0,0"/>
+                            <TextBlock Text="Yêu thích" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyFavoritesStatText" Text="0" FontSize="17.5" FontWeight="Bold" Foreground="{StaticResource StudioCoralBrush}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#181E2D" BorderBrush="#263047" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="6,0,0,0">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="2.5,0">
                         <StackPanel>
-                            <TextBlock Text="Lịch sử đã nghe" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
-                            <TextBlock x:Name="MyHistoryStatText" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource StudioCyanBrush}" Margin="0,2,0,0"/>
+                            <TextBlock Text="Lịch sử" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyHistoryStatText" Text="0" FontSize="17.5" FontWeight="Bold" Foreground="{StaticResource StudioCyanBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="5,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Nghe trọn / Kho" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="MyCompletedStatText" Text="0 / 0" FontSize="17.5" FontWeight="Bold" Foreground="#34D399" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>

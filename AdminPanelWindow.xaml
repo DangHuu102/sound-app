@@ -12,8 +12,8 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
 
-    <Border Background="#131722" CornerRadius="14"
-            BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
+    <Border Background="#0F131E" CornerRadius="16"
+            BorderBrush="#26314A" BorderThickness="1" Margin="12">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="6" Opacity="0.72"/>
         </Border.Effect>
@@ -100,7 +100,7 @@
             <!-- TAB 1: SMTP EMAIL OTP CONFIGURATION (ADMIN ONLY) -->
             <Grid x:Name="SmtpTabPanel" Grid.Row="3">
                 <StackPanel>
-                    <Border Background="#17171E" BorderBrush="#262632" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,14">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="SmtpStatusDot" Width="8" Height="8" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBlock x:Name="SmtpStatusText" Text="Đang kiểm tra trạng thái email gửi mã OTP..."
@@ -133,7 +133,7 @@
             <!-- TAB 1B: OLLAMA LOCAL AI CONFIGURATION (ADMIN ONLY) -->
             <Grid x:Name="AiTabPanel" Grid.Row="3" Visibility="Collapsed">
                 <StackPanel>
-                    <Border Background="#17171E" BorderBrush="#262632" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,14">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,14">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -202,23 +202,42 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Stream Cache Maintenance Card -->
-                <Border Grid.Row="0" Background="#17171E" BorderBrush="#262632" BorderThickness="1"
-                        CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Bộ nhớ đệm luồng phát nhạc (StreamCache)" FontSize="13" FontWeight="SemiBold" Foreground="#FAFAFA"/>
-                            <TextBlock x:Name="CacheDescText" Text="Dọn sạch liên kết luồng âm thanh cũ để làm mới chất lượng phát toàn ứng dụng"
-                                       FontSize="11.5" Foreground="#A1A1AA" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="Dọn bộ nhớ đệm" Click="ClearStreamCache_Click"
-                                Style="{StaticResource SecondaryBtn}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    </Grid>
-                </Border>
+                <!-- Stream Cache & Lyrics Cache Maintenance Row -->
+                <UniformGrid Grid.Row="0" Columns="2" Margin="0,0,0,12">
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1"
+                            CornerRadius="10" Padding="13,11" Margin="0,0,6,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Bộ đệm luồng nhạc" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                                <TextBlock x:Name="CacheDescText" Text="Làm mới link luồng YouTube"
+                                           FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Dọn luồng" Click="ClearStreamCache_Click"
+                                    Style="{StaticResource SecondaryBtn}" Padding="10,6" FontSize="11.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#141A29" BorderBrush="#242E47" BorderThickness="1"
+                            CornerRadius="10" Padding="13,11" Margin="6,0,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Bộ đệm Lời bài hát" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                                <TextBlock x:Name="LyricsCacheDescText" Text="0 lời bài hát đang lưu đệm"
+                                           FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Dọn lời" Click="ClearLyricsCache_Click"
+                                    Style="{StaticResource SecondaryBtn}" Padding="10,6" FontSize="11.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </Grid>
+                    </Border>
+                </UniformGrid>
 
                 <TextBlock x:Name="AppFeedbackText" Grid.Row="1" FontSize="12" TextWrapping="Wrap"
                            Visibility="Collapsed" Margin="0,0,0,8"/>
@@ -275,7 +294,7 @@
                                 </Border>
                                 <DataTemplate.Triggers>
                                     <Trigger SourceName="PlRowBd" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="PlRowBd" Property="Background" Value="#1B1B22"/>
+                                        <Setter TargetName="PlRowBd" Property="Background" Value="#1A2133"/>
                                     </Trigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -293,13 +312,19 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock x:Name="UsersFeedbackText" Grid.Row="0" FontSize="12" TextWrapping="Wrap"
+                <TextBox x:Name="UserSearchBox" Grid.Row="0" Style="{StaticResource ModernTextBox}"
+                         Height="34" FontSize="12" Padding="12,0" Margin="0,0,0,10"
+                         Tag="Tìm nhanh theo tên, email, trường học, MSSV hoặc vai trò (Admin / Manager / User)..."
+                         TextChanged="UserSearchBox_TextChanged"/>
+
+                <TextBlock x:Name="UsersFeedbackText" Grid.Row="1" FontSize="12" TextWrapping="Wrap"
                            Visibility="Collapsed" Margin="0,0,0,8"/>
 
-                <Border Grid.Row="1" BorderBrush="#263047" BorderThickness="0,0,0,1" Padding="10,0,10,8" Margin="0,0,0,6">
+                <Border Grid.Row="2" BorderBrush="#263047" BorderThickness="0,0,0,1" Padding="10,0,10,8" Margin="0,0,0,6">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="118"/>
@@ -316,7 +341,7 @@
                     </Grid>
                 </Border>
 
-                <ItemsControl x:Name="UsersList" Grid.Row="2">
+                <ItemsControl x:Name="UsersList" Grid.Row="3">
                     <ItemsControl.Template>
                         <ControlTemplate TargetType="{x:Type ItemsControl}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

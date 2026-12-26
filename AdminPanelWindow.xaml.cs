@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -14,6 +16,7 @@ namespace soundapp
         private int? _confirmDeletePlaylistId = null;
         private CancellationTokenSource? _confirmCts;
         private readonly bool _isAdmin;
+        private List<User> _allUsers = new();
 
         public AdminPanelWindow()
         {
@@ -126,7 +129,30 @@ namespace soundapp
             ManagedPlaylistsList.ItemsSource = playlists;
             ManagedPlaylistsEmptyText.Visibility = playlists.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            UsersList.ItemsSource = DatabaseManager.GetAllUsers();
+            int lyrCount = DatabaseManager.GetLyricsCacheCount();
+            LyricsCacheDescText.Text = $"{lyrCount} lời bài hát đang lưu đệm";
+
+            _allUsers = DatabaseManager.GetAllUsers();
+            ApplyUserSearchFilter();
+        }
+
+        private void UserSearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyUserSearchFilter();
+
+        private void ApplyUserSearchFilter()
+        {
+            string q = UserSearchBox?.Text?.Trim() ?? "";
+            if (string.IsNullOrEmpty(q))
+            {
+                UsersList.ItemsSource = _allUsers;
+                return;
+            }
+            UsersList.ItemsSource = _allUsers
+                .Where(u => u.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || u.Email.Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || u.RoleDisplay.Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || (u.University ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || (u.StudentId ?? "").Contains(q, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
         private void SwitchTab_Click(object sender, RoutedEventArgs e)
@@ -272,6 +298,13 @@ namespace soundapp
             int cleared = DatabaseManager.ClearAllStreamCache();
             LoadAdminData();
             ShowAppFeedback($"Đã dọn sạch {cleared} luồng âm thanh trong bộ nhớ đệm.", isError: false);
+        }
+
+        private void ClearLyricsCache_Click(object sender, RoutedEventArgs e)
+        {
+            int cleared = DatabaseManager.ClearAllLyricsCache();
+            LoadAdminData();
+            ShowAppFeedback($"Đã dọn sạch {cleared} lời bài hát trong bộ nhớ đệm.", isError: false);
         }
 
         private void DeleteManagedPlaylist_Click(object sender, RoutedEventArgs e)

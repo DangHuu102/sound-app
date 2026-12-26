@@ -8,8 +8,8 @@
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Closed="Window_Closed">
 
-    <Border Background="#131722" CornerRadius="16"
-            BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1" Margin="12">
+    <Border Background="#0F131E" CornerRadius="16"
+            BorderBrush="#26314A" BorderThickness="1" Margin="12">
         <Border.Effect>
             <DropShadowEffect Color="Black" BlurRadius="24" ShadowDepth="6" Opacity="0.65"/>
         </Border.Effect>

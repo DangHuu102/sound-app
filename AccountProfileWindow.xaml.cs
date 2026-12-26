@@ -10,6 +10,7 @@ namespace soundapp
     public partial class AccountProfileWindow : Window
     {
         public bool ProfileUpdated { get; private set; }
+        private bool _confirmingResetTaste = false;
 
         public AccountProfileWindow()
         {
@@ -76,10 +77,11 @@ namespace soundapp
                 RolePillText.Foreground = (Brush)Application.Current.FindResource("TextSecondaryBrush");
             }
 
-            var stats = DatabaseManager.GetUserPersonalStats(user.Id);
+            var stats = DatabaseManager.GetUserExtendedStats(user.Id);
             MyPlaylistsStatText.Text = stats.Playlists.ToString();
             MyFavoritesStatText.Text = stats.Favorites.ToString();
             MyHistoryStatText.Text = stats.HistoryCount.ToString();
+            MyCompletedStatText.Text = $"{stats.CompletedPlays} / {stats.LocalFolders}";
 
             var taste = DatabaseManager.BuildUserTasteProfile(user.Id);
             TasteSummaryText.Text = taste.TopArtists.Count > 0
@@ -154,6 +156,31 @@ namespace soundapp
             {
                 e.Handled = true;
                 Close();
+            }
+        }
+
+        private void ResetTaste_Click(object sender, RoutedEventArgs e)
+        {
+            if (App.CurrentUser == null) return;
+            if (!_confirmingResetTaste)
+            {
+                _confirmingResetTaste = true;
+                ResetTasteBtn.Content = "Xác nhận đặt lại?";
+                ProfileFeedbackText.Text = "Bấm 'Xác nhận đặt lại?' lần nữa để xóa dữ liệu học gu AI cá nhân.";
+                ProfileFeedbackText.Foreground = (Brush)Application.Current.FindResource("WarningBrush");
+                ProfileFeedbackText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            _confirmingResetTaste = false;
+            ResetTasteBtn.Content = "Đặt lại gu AI";
+            if (DatabaseManager.ResetOwnTasteProfile(App.CurrentUser.Id))
+            {
+                LoadProfileData();
+                ProfileFeedbackText.Text = "Đã đặt lại hồ sơ tín hiệu gu nhạc AI — Sound Studio sẽ học lại từ đầu!";
+                ProfileFeedbackText.Foreground = (Brush)Application.Current.FindResource("SuccessBrush");
+                ProfileFeedbackText.Visibility = Visibility.Visible;
+                ProfileUpdated = true;
             }
         }
 

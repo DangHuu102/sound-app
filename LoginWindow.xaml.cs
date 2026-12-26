@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +19,14 @@ namespace soundapp
             DatabaseManager.InitializeDatabase();
 
             Loaded += (_, _) => EmailBox.Focus();
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    Back_Click(this, new RoutedEventArgs());
+                }
+            };
 
             MouseLeftButtonDown += (s, e) =>
             {
@@ -215,7 +224,7 @@ namespace soundapp
             LoginBtn.Content = "Đang gửi mã xác thực...";
             ShowInfo($"Đang gửi mã xác thực đặt lại mật khẩu tới {email}...");
 
-            string otp = new Random().Next(100000, 999999).ToString();
+            string otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             bool sent = await EmailService.SendOtpEmailAsync(email, otp);
 
             ForgotPwdBtn.IsEnabled = true;

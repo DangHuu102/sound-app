@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,6 +13,9 @@ namespace soundapp
     {
         private readonly string _email;
         private string _expectedOtp;
+        private DateTime _otpIssuedUtc;
+        private int _failedAttempts = 0;
+        private const int MaxAttempts = 5;
         private int _cooldownSeconds = 60;
         private readonly DispatcherTimer _cooldownTimer;
 
@@ -20,6 +24,7 @@ namespace soundapp
             InitializeComponent();
             _email = email;
             _expectedOtp = expectedOtp;
+            _otpIssuedUtc = DateTime.UtcNow;
 
             if (showCode)
                 DescText.Text = $"Chế độ kiểm thử — Mã xác thực của bạn là:\n{expectedOtp}";
@@ -100,11 +105,13 @@ namespace soundapp
             ResendBtn.Content = "Đang gửi...";
             ErrorText.Visibility = Visibility.Collapsed;
 
-            string nextOtp = new Random().Next(100000, 999999).ToString();
+            string nextOtp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             bool sent = await EmailService.SendOtpEmailAsync(_email, nextOtp);
             if (sent)
             {
                 _expectedOtp = nextOtp;
+                _otpIssuedUtc = DateTime.UtcNow;
+                _failedAttempts = 0;
                 OtpBox.Text = "";
                 OtpBox.Focus();
                 ErrorText.Foreground = (Brush)Application.Current.FindResource("SuccessBrush");
@@ -133,15 +140,35 @@ namespace soundapp
                 return;
             }
 
-            if (code == _expectedOtp)
+            if (DateTime.UtcNow - _otpIssuedUtc > TimeSpan.FromMinutes(10))
+            {
+                ErrorText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
+                ErrorText.Text = "Mã OTP đã hết hạn (quá 10 phút). Vui lòng bấm 'Gửi lại mã' để nhận mã mới.";
+                ErrorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (_failedAttempts >= MaxAttempts)
+            {
+                ErrorText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
+                ErrorText.Text = "Bạn đã nhập sai quá 5 lần. Vui lòng bấm 'Gửi lại mã' để tạo mã OTP mới.";
+                ErrorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (string.Equals(code, _expectedOtp, StringComparison.Ordinal))
             {
                 DialogResult = true;
                 Close();
             }
             else
             {
+                _failedAttempts++;
+                int left = Math.Max(0, MaxAttempts - _failedAttempts);
                 ErrorText.Foreground = (Brush)Application.Current.FindResource("DangerBrush");
-                ErrorText.Text = "Mã xác thực không chính xác. Vui lòng kiểm tra và thử lại.";
+                ErrorText.Text = left > 0
+                    ? $"Mã xác thực không chính xác (còn {left} lần thử). Vui lòng kiểm tra lại."
+                    : "Bạn đã nhập sai quá 5 lần. Vui lòng bấm 'Gửi lại mã' để nhận mã mới.";
                 ErrorText.Visibility = Visibility.Visible;
                 OtpBox.SelectAll();
                 OtpBox.Focus();

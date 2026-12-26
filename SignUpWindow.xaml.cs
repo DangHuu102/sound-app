@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,6 +18,14 @@ namespace soundapp
             DatabaseManager.InitializeDatabase();
 
             Loaded += (_, _) => NameBox.Focus();
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    GoToMain();
+                }
+            };
 
             MouseLeftButtonDown += (s, e) =>
             {
@@ -160,7 +169,7 @@ namespace soundapp
                 return;
             }
 
-            string otpCode = new Random().Next(100000, 999999).ToString();
+            string otpCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
             ErrorText.Foreground = (Brush)Application.Current.FindResource("BrandAccentHoverBrush");
             ErrorText.Text = $"Đang gửi mã xác thực tới {email}...";
